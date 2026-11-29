@@ -35,4 +35,13 @@ char *path_dirname(const char *path);
  * "src" + "obj/game.vbin" -> "../obj/game.vbin". Caller frees. */
 char *path_relative_to(const char *from_dir, const char *target);
 
+#include <stdio.h>
+
+/* fopen() for an OUTPUT file: when the folder it goes in does not exist
+ * yet (fopen fails with ENOENT), creates it and its missing parents
+ * (mkdir; _mkdir on Windows) and tries once more, so `-o obj/game.c` works
+ * in a fresh tree without a mkdir first. A plain file in the way of a folder
+ * still fails as before (errno, NULL). Never use it for input files. */
+FILE *v32_fopen_out(const char *path, const char *mode);
+
 #endif /* PATHUTIL_H */

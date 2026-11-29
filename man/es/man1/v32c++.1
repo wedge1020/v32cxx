@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "26 de noviembre de 2026" "v32c++ 20261126-dev" "Comandos de usuario"
+.TH V32C++ 1 "28 de noviembre de 2026" "v32c++ 20261128-dev" "Comandos de usuario"
 .SH NOMBRE
 v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .SH SINOPSIS
@@ -125,6 +125,9 @@ la salida es
 y se avisa por stderr; un
 .B \-o
 que nombre la entrada es un error.
+La carpeta de un archivo de salida (\c
+.BR \-o ,
+el XML, el mapa de depuración, una biblioteca) se crea, con sus padres, si aún no existe.
 .PP
 .B v32c
 es el mismo programa con un segundo nombre, para entrada en C (en ambos casos

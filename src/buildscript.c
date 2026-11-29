@@ -427,7 +427,7 @@ static void write_script(const char *dir, const char *name, int bat, const Plan 
         fclose(old);
     }
     if (unchanged) { free(text); free(path); return; }
-    FILE *f = fopen(path, "wb");
+    FILE *f = v32_fopen_out(path, "wb");
     if (f == NULL) {
         fprintf(stderr, "---- warning: could not write build script '%s': %s ----\n",
                 path, strerror(errno));

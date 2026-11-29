@@ -691,7 +691,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 
 | Opción | Significado |
 | ------ | ----------- |
-| `-o file.c` | ruta de salida (por defecto: el nombre de la entrada con `.c`; `nombre-transpiled.c` si eso sobrescribiría la entrada, como con un archivo `.c`) |
+| `-o file.c` | ruta de salida (por defecto: el nombre de la entrada con `.c`; `nombre-transpiled.c` si eso sobrescribiría la entrada, como con un archivo `.c`; una carpeta de salida que no existe se crea) |
 | `-c` | no exige un `main` (un fragmento de biblioteca/módulo) |
 | `-I dir`, `--include=dir` | añade un directorio a la ruta de búsqueda de `.hpp`/`.cpp` (repetible) |
 | `-D name[=value]`, `-U name` | define / elimina la definición de una macro |

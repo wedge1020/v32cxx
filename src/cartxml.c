@@ -177,7 +177,7 @@ static void write_cart_xml(const char *output_filename, const char *source_filen
     }
 
     free(variant_ext);
-    FILE *xml = fopen(xml_filename, "w");
+    FILE *xml = v32_fopen_out(xml_filename, "w");
     if (xml == NULL) {
         perror(xml_filename);
         free(xml_filename);

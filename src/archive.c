@@ -116,7 +116,7 @@ int archive_make(const char *archive_path, const char *self, const char *const *
         fprintf(stderr, "---- error: could not read the library's members (see above) ----\n");
         return 1;
     }
-    FILE *out = fopen(archive_path, "w");
+    FILE *out = v32_fopen_out(archive_path, "w");
     if (out == NULL) {
         fprintf(stderr, "---- error: cannot write '%s' ----\n", archive_path);
         return 1;

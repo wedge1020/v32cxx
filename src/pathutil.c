@@ -2,6 +2,15 @@
 #include <string.h>
 #include <ctype.h>
 #include <unistd.h>
+#include <errno.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#define v32_mkdir1(d) _mkdir(d)
+#else
+#define v32_mkdir1(d) mkdir((d), 0777)
+#endif
 #include "pathutil.h"
 #include "compat.h"
 
@@ -139,4 +148,26 @@ char *path_relative_to(const char *from_dir, const char *target) {
     for (int i = 0; i < nf; i++) free(from_parts[i]);
     for (int i = 0; i < nt; i++) free(to_parts[i]);
     return result;
+}
+
+FILE *v32_fopen_out(const char *path, const char *mode) {
+    FILE *fp = fopen(path, mode);
+    if (fp != NULL || errno != ENOENT) return fp;
+
+    size_t n = strlen(path);
+    while (n > 0 && path[n - 1] != '/' && path[n - 1] != '\\') n--;
+    char *dir = (n > 1) ? malloc(n + 1) : NULL;
+    if (dir == NULL) { errno = ENOENT; return NULL; }
+    memcpy(dir, path, n);
+    dir[n] = '\0';
+    /* each prefix that ends at a separator, left to right (an existing one fails with EEXIST: fine) */
+    for (size_t i = 1; i < n; i++) {
+        if ((dir[i] == '/' || dir[i] == '\\') && dir[i - 1] != ':' && dir[i - 1] != '/' && dir[i - 1] != '\\') {
+            dir[i] = '\0';
+            (void)v32_mkdir1(dir);
+            dir[i] = path[i];
+        }
+    }
+    free(dir);
+    return fopen(path, mode);
 }

@@ -670,7 +670,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 
 | Option | Meaning |
 | ------ | ------- |
-| `-o file.c` | output path (default: the input's name with `.c`; `name-transpiled.c` when that would overwrite the input, as for a `.c` file) |
+| `-o file.c` | output path (default: the input's name with `.c`; `name-transpiled.c` when that would overwrite the input, as for a `.c` file; a missing output folder is created) |
 | `-c` | don't require a `main` (a library/module fragment) |
 | `-I dir`, `--include=dir` | add a directory to the `.hpp`/`.cpp` search path (repeatable) |
 | `-D name[=value]`, `-U name` | define / undefine a macro |

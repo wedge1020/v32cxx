@@ -1,5 +1,21 @@
 # v32c++ changes
 
+## 20261128-dev
+
+Output folders that do not exist yet are created; no change to the transpiler's output.
+
+- v32c++ / v32c create the folder of every output file when it is missing (with its parents), so `-o obj/game.c`
+  works in a fresh tree with no `mkdir` first. Covered: the generated C (`-o`, `main.c`), the cart XML(s) written
+  beside it (`cart_xml`, `cartxml.c`), the `-g` debug map `<output>.debug` (`debug_map_write`, `debugmap.c`), the
+  library index of `--mklib` (`archive_make`, `archive.c`) and the generated `Make.sh` / `Make.bat`
+  (`write_script`, `buildscript.c`). New portable helper `v32_fopen_out()` in `src/pathutil.c` / `inc/pathutil.h`
+  (`mkdir`, `_mkdir` on Windows; retried once on ENOENT), used in place of `fopen` for those outputs only.
+  A plain file in the way of a folder still fails with the old message (`perror`, "cannot write ...") and status 1.
+- Tests: new `tests/outdirs.sh` (run by `make test`): `-o` into a missing nested folder with `-g` and the XML, several
+  missing levels, the `src/` + `obj/` layout with its build scripts, `--mklib` into a missing folder, and a file in
+  the way of a folder still failing.
+- README (English, Spanish, French) and the manual pages (English, Spanish, French) say it for `-o`.
+
 ## 20261126-dev
 
 Release prep; no change to the transpiler's output.

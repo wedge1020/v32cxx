@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include "pathutil.h"
 #include <stdlib.h>
 #include <string.h>
 #include "debugmap.h"
@@ -30,7 +31,7 @@ void debug_map_free(void) {
 }
 
 int debug_map_write(const char *path, const char *c_path, const char *cpp_path) {
-    FILE *f = fopen(path, "w");
+    FILE *f = v32_fopen_out(path, "w");
     if (f == NULL) {
         perror(path);
         return 0;

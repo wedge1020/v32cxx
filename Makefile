@@ -984,6 +984,7 @@ test: all | $(OUT_DIR)
 	sh tests/line_markers.sh $(BIN) $(V32CC)
 	sh tests/debug_flow.sh $(BIN)
 	sh tests/exe_relative.sh $(BIN)
+	sh tests/outdirs.sh $(BIN)
 	@test ! -e tests/Make.sh && test ! -e tests/Make.bat || { echo 'a test wrote Make.sh/Make.bat into tests/ (missing --no-build-scripts)'; exit 1; }
 
 # realcheck: `make test`, then push every generated program through the

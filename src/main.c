@@ -1014,7 +1014,7 @@ int  main (int  argc, char **argv)
              * project settled on after the vtable-dispatch registry-
              * lifetime bug, rather than re-litigating it per call site. */
             if (verbosity >= 1) printf("stage 4: running code generator\n");
-            FILE *out = (lower_errors > 0) ? NULL : fopen(output_filename, "w");
+            FILE *out = (lower_errors > 0) ? NULL : v32_fopen_out(output_filename, "w");
             if (lower_errors > 0) {
                 fprintf(stderr, "---- %d lowering error(s) in %s ----\n", lower_errors, g_current_filename);
                 rc = 1;
