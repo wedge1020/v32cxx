@@ -44,6 +44,7 @@ compound literals (file scope too); `_Static_assert`; function-typed parameters;
 members, 2-D array *parameters*, an object passed through `...`.
 
 **Behaves differently than C++:**
+- Copying a class object by value (`T c = a;`, a by-value argument, `return local;`) calls the declared copy constructor (sema.c `user_copy_ctor`: a `__v32_convN` / `__v32_retcpyN` temp; the callee does not destroy parameters, so the caller destroys the temp). Overload ranking has four levels (`g_enum_promotes` 0..3: exact, promotion, arithmetic conversion, user conversion; pass 4 is variadic). `Base::f()` inside a member is a non-virtual `this->f` (`ival = 1`). A ternary of function names takes the target function-pointer type; one of derived pointers is cast to the common base (lower.c `tern_common_base_ptr`). codegen.c drops unused `v32_new_*`/`v32_delete*` helpers (`render_helpers`) and `misc.h` when nothing needs it (a program that names `rand`, `exit`, `memcpy`... keeps it). `NULL` is -1 with the stock compiler.
 - `unsigned`, `short`, `long`... are one signed 32-bit `int`; `double` is `float`.
 - `>>` of a signed value is rewritten to shift arithmetically (a few extra instructions);
   an `unsigned` value shifts logically and is left alone. `--no-signed-shift` turns the
@@ -173,7 +174,7 @@ The gc runtime (`push R0`..`mov {stk}, SP`, stack top 0x400000) and the arena ru
   To find which line of a self-checking sample fails, replace ` e++;` with `{ if (e == 0) e = __LINE__; }` in a copy: `test_errors` then names it.
 - Output changes must be explained: diff the generated C of every `tests/*`, `demos/` and `v32/` user, before and after, in the default,
   `--alloc=arena`, `--alloc=gc` and `--target=standard` modes.
-- Conflict counts of the grammar are pinned (`%expect 83`, `%expect-rr 1` in parser.y): a change that moves them is a design question, not a fix.
+- Conflict counts of the grammar are pinned (`%expect 84`, `%expect-rr 1` in parser.y): a change that moves them is a design question, not a fix.
   `src/parser.c` and `src/lexer.c` are checked in; regenerate with bison / flex 2.6.4 after editing `parser.y` / `lexer.l`. Where flex is not installed,
   edit `parser.y` only, and when `make` then tries to run flex `touch src/lexer.c` and run `make` again.
 - Fix v32c++, don't work around it in demo or test source: the point is that

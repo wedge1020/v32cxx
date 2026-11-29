@@ -873,6 +873,8 @@ static AstNode *cast_ref_arg_if_needed(AstNode *arg, AstNode *arg_static_type,
  * at its actual definition, for what these do and why. */
 static AstNode *clone_default_expr(const AstNode *n);
 static void fill_default_args(AstList *call_args, AstNode *target, int param_offset);
+static LocalVarType *seed_locals_from_params(AstNode *func);
+static void rewrite_zero_to_null(AstNode **rhs_slot, const AstNode *target_type);
 
 /* A real, previously-undiscovered bug found alongside the copy-
  * constructor overload-matching fix in sema.c (type_matches_param):
@@ -927,6 +929,8 @@ static void fixup_ctor_reference_args(AstList *args, AstNode *ctor, AstNode *cla
             discipline finalize_call's own identical loop already
             follows */
         AstNode *param = ctor->list.items[param_idx];
+        /* `Node b(2, 0)` / `new Node(1, 0)`: a literal 0 for a pointer parameter is NULL */
+        rewrite_zero_to_null(&args->items[i], param->type);
         if (param->type != NULL && param->type->kind == AST_REFERENCE_TYPE) {
             if (needs_reference_temporary(args->items[i], param->type)) {
                 args->items[i] = bind_reference_temporary(args->items[i], param->type);
@@ -1570,7 +1574,7 @@ static void finalize_call(AstNode *call, AstNode *class_decl, LocalVarType *loca
             ? receiver_type_is_const(target->list.items[0]->type) : 0;
         int needs_const_strip = receiver_type_is_const(obj_static_type) && !target_this_const;
 
-        if (target->ival == 1) {
+        if (target->ival == 1 && callee->ival != 1) {   /* (ival 1 on the callee: `Base::f()`, called as written) */
             /* Virtual: dispatch through the vtable. */
             AstNode *canonical = NULL;
             int slot = (obj_class != NULL) ? find_vtable_slot_for_method(obj_class, target, &canonical) : -1;
@@ -2024,8 +2028,9 @@ static void wrap_addr_of(AstNode **slot) {
 
 static void global_null_init(AstNode **slot, const AstNode *type);
 static void fnptr_init(AstNode **slot, const AstNode *type, AstNode *class_decl, LocalVarType *locals);
-static void prepare_fn_ref(AstNode **slot, const AstNode *target_type, LocalVarType *locals);
+static void fnptr_ternary(AstNode **slot, const AstNode *target_type, LocalVarType *locals);
 static int type_holds_func_ptr(const AstNode *type);
+static void prepare_fn_ref(AstNode **slot, const AstNode *target_type, LocalVarType *locals);
 
 static void finalize_calls_expr(AstNode **slot, AstNode *class_decl, LocalVarType *locals) {
     AstNode *n = *slot;
@@ -2293,6 +2298,9 @@ static void finalize_calls_expr(AstNode **slot, AstNode *class_decl, LocalVarTyp
              * else in this project either. */
             if (n->str1 != NULL && strcmp(n->str1, "=") == 0)
                 prepare_fn_ref(&n->b, infer_expr_type(n->a, class_decl, locals), locals);  /* an overload, by the pointer's type */
+            if (n->str1 != NULL && strcmp(n->str1, "=") == 0 && n->b != NULL && n->b->kind == AST_TERNARY &&
+                type_is_func_ptr(infer_expr_type(n->a, class_decl, locals)))
+                fnptr_ternary(&n->b, infer_expr_type(n->a, class_decl, locals), locals);   /* `fp = c ? f : g;` */
             if (n->str1 != NULL && strcmp(n->str1, "=") == 0 &&
                 is_bare_free_function_ref(n->b, locals) &&
                 type_is_func_ptr(infer_expr_type(n->a, class_decl, locals))) {
@@ -2565,10 +2573,35 @@ static void fnptr_value(AstNode **slot, const AstNode *fp_type, AstNode *class_d
 
 /* An initializer of type `type`: a function pointer, or an array (of
  * arrays...) of them with a brace list. */
-static int type_holds_func_ptr(const AstNode *type) {
+static int type_holds_func_ptr_d(const AstNode *type, int depth) {
     const AstNode *t = type == NULL ? NULL : resolve_typedef_chain(type);
     while (t != NULL && t->kind == AST_ARRAY_TYPE) t = (t->a == NULL) ? NULL : resolve_typedef_chain(t->a);
-    return t != NULL && t->kind == AST_FUNC_PTR_TYPE;
+    if (t != NULL && t->kind == AST_FUNC_PTR_TYPE) return 1;
+    /* a struct (class without virtuals/bases) with a function-pointer member: `Slot s = { up, 0 };` */
+    if (t != NULL && depth < 3 && (t->kind == AST_IDENT || t->kind == AST_QUALIFIED_ID)) {
+        AstNode *cls = type_to_class(t);
+        ClassLayout *layout = cls != NULL ? (ClassLayout *)cls->sema_info : NULL;
+        if (layout != NULL)
+            for (int i = 0; i < layout->data_members.count; i++)
+                if (type_holds_func_ptr_d(layout->data_members.items[i]->type, depth + 1)) return 1;
+    }
+    return 0;
+}
+
+static int type_holds_func_ptr(const AstNode *type) { return type_holds_func_ptr_d(type, 0); }
+
+/* `fp = c ? f : g;` / `int (*fp)(int) = c ? f : g;`: each arm that is a bare function name gets its
+ * overload by the pointer's type and the `&` Vircon32 C wants. */
+static void fnptr_ternary(AstNode **slot, const AstNode *target_type, LocalVarType *locals) {
+    if (slot == NULL || *slot == NULL) return;
+    if ((*slot)->kind == AST_TERNARY) {
+        if ((*slot)->type == NULL) (*slot)->type = (AstNode *)target_type;   /* the hoisted temporary's type */
+        fnptr_ternary(&(*slot)->b, target_type, locals);
+        fnptr_ternary(&(*slot)->c, target_type, locals);
+        return;
+    }
+    prepare_fn_ref(slot, target_type, locals);
+    if (is_bare_free_function_ref(*slot, locals)) wrap_addr_of(slot);
 }
 
 static void fnptr_init(AstNode **slot, const AstNode *type, AstNode *class_decl, LocalVarType *locals) {
@@ -2579,7 +2612,14 @@ static void fnptr_init(AstNode **slot, const AstNode *type, AstNode *class_decl,
             for (int i = 0; i < (*slot)->list.count; i++)
                 fnptr_init(&(*slot)->list.items[i], t->a, class_decl, locals);
     } else if (t->kind == AST_FUNC_PTR_TYPE) {
+        if ((*slot)->kind == AST_TERNARY) fnptr_ternary(slot, t, locals);
         fnptr_value(slot, t, class_decl, locals);
+    } else if ((*slot)->kind == AST_INIT_LIST && (t->kind == AST_IDENT || t->kind == AST_QUALIFIED_ID)) {
+        AstNode *cls = type_to_class(t);
+        ClassLayout *layout = cls != NULL ? (ClassLayout *)cls->sema_info : NULL;
+        if (layout != NULL)
+            for (int i = 0; i < (*slot)->list.count && i < layout->data_members.count; i++)
+                fnptr_init(&(*slot)->list.items[i], layout->data_members.items[i]->type, class_decl, locals);
     }
 }
 
@@ -2690,7 +2730,9 @@ static void finalize_calls_stmt(AstNode **slot, AstNode *class_decl, LocalVarTyp
              * same reasoning as the AST_ASSIGN case: exactly one
              * wrap, around the user's original bare identifier. */
             if (n->a != NULL && n->a->kind == AST_INIT_LIST && type_holds_func_ptr(n->type)) {
-                fnptr_init(&n->a, n->type, class_decl, *locals);   /* `int (*ops[2])(int) = { inc, dec };` */
+                fnptr_init(&n->a, n->type, class_decl, *locals);   /* `int (*ops[2])(int) = { inc, dec };`, `Slot s = { up, 0 };` */
+            } else if (n->a != NULL && n->a->kind == AST_TERNARY && type_is_func_ptr(n->type)) {
+                fnptr_ternary(&n->a, n->type, *locals);            /* `int (*p)(int) = c ? f : g;` */
             } else {
                 prepare_fn_ref(&n->a, n->type, *locals);   /* an overload, by the pointer's type */
                 if (is_bare_free_function_ref(n->a, *locals) && type_is_func_ptr(n->type)) {
@@ -5394,7 +5436,8 @@ static void inject_member_ctor_calls_classes(AstList *decls) {
                                 AstNode *ctor = ecr->resolved_target;
                                 FuncSemaInfo *cinfo = (FuncSemaInfo *)ctor->sema_info;
                                 AstList args = entry->list;
-                                fill_default_args(&args, ctor, 1);
+                                /* defaults, `0` as NULL and the `&` of a reference parameter (`: s(grid)`) */
+                                fixup_ctor_reference_args(&args, ctor, n, seed_locals_from_params(m));
                                 AstNode *addr = ast_new(AST_UNOP, m->line);
                                 addr->str1 = strdup("addr");
                                 addr->a = member_object_ref(field, NULL, 0, m->line);
@@ -5723,7 +5766,7 @@ static void inject_base_ctor_calls_classes(AstList *decls) {
                          * defaults in here, same as everywhere else a
                          * CallResolution against a defaulted constructor
                          * gets acted on. */
-                        fill_default_args(&explicit_args, base_ctor, 1);
+                        fixup_ctor_reference_args(&explicit_args, base_ctor, n, seed_locals_from_params(m));
                     } else {
                         /* Implicit -- no explicit delegation named the
                          * base at all. Find its own zero-arg constructor
@@ -5987,6 +6030,7 @@ static DestructibleLocal *make_destructible(const AstNode *stmt) {
     if (obj_type != NULL && obj_type->kind == AST_ARRAY_TYPE) obj_type = NULL; /* a length not known */
     if (obj_type == NULL ||
         (obj_type->kind != AST_IDENT && obj_type->kind != AST_QUALIFIED_ID)) return NULL;
+    if (stmt->str1 != NULL && strncmp(stmt->str1, "__v32_retcpy", 12) == 0) return NULL;   /* the copy `return` hands to its caller */
     AstNode *var_class = type_to_value_class(obj_type);   /* not through a typedef of a pointer: `DP q;` */
     if (var_class == NULL) return NULL;
     AstNode *dtor = find_destructor_with_body(var_class);
@@ -6708,10 +6752,50 @@ static AstNode *tern_value_type(AstNode *e, TernCtx *cx) {
     return t;
 }
 
+/* Pointers to two different classes of one hierarchy (`c ? &fast[i] : &slow[i]`): the nearest class both
+ * derive from, as a pointer type; NULL when the arms are not such pointers or share no base. */
+static AstNode *tern_common_base_ptr(AstNode *tb, AstNode *tc) {
+    const AstNode *pb = resolve_typedef_chain(tb), *pc = resolve_typedef_chain(tc);
+    if (pb == NULL || pc == NULL || pb->kind != AST_POINTER_TYPE || pc->kind != AST_POINTER_TYPE) return NULL;
+    AstNode *cb = type_to_class(pb), *cc = type_to_class(pc);
+    if (cb == NULL || cc == NULL || cb == cc) return NULL;
+    for (AstNode *a = cb; a != NULL; ) {
+        for (AstNode *b = cc; b != NULL; ) {
+            if (a == b) {
+                AstNode *p = ast_new(AST_POINTER_TYPE, tb->line);
+                p->a = ast_ident(a->str1, tb->line);
+                return p;
+            }
+            ClassLayout *lb = (ClassLayout *)b->sema_info;
+            b = lb != NULL ? lb->base_class_decl : NULL;
+        }
+        ClassLayout *la = (ClassLayout *)a->sema_info;
+        a = la != NULL ? la->base_class_decl : NULL;
+    }
+    return NULL;
+}
+
+/* An arm that is a pointer to another class than the pointer type it is stored in (`Thing *`): cast to it, as
+ * the assignment of `&fast` to a `Thing *` is. Anything else is left as it is. */
+static AstNode *tern_conform(AstNode *arm, const AstNode *target, TernCtx *cx) {
+    const AstNode *tt = resolve_typedef_chain(target);
+    if (arm == NULL || tt == NULL || tt->kind != AST_POINTER_TYPE) return arm;
+    AstNode *at = tern_value_type(arm, cx);
+    const AstNode *a = at != NULL ? resolve_typedef_chain(at) : NULL;
+    if (a == NULL || a->kind != AST_POINTER_TYPE) return arm;
+    AstNode *ac = type_to_class(a), *tc = type_to_class(tt);
+    if (ac == NULL || tc == NULL || ac == tc) return arm;
+    AstNode *cast = ast_new(AST_CAST, arm->line);
+    cast->type = (AstNode *)target;
+    cast->a = arm;
+    return cast;
+}
+
 /* The temporary's type: C++'s usual arithmetic conversion where it
  * matters here (int with float gives float, so `c ? 1 : 2.5` can't
  * truncate), else whichever branch's type is known, else int. */
 static AstNode *ternary_type(AstNode *t, TernCtx *cx) {
+    if (t->type != NULL) return t->type;     /* a function pointer's (fnptr_ternary) */
     AstNode *tb = tern_value_type(t->b, cx);
     AstNode *tc = tern_value_type(t->c, cx);
     /* An enum meeting anything but the SAME enum converts to int in C++
@@ -6723,6 +6807,10 @@ static AstNode *ternary_type(AstNode *t, TernCtx *cx) {
         return ast_ident("int", t->line);
     if ((is_float_type(tb) && is_int_like_type(tc)) || (is_int_like_type(tb) && is_float_type(tc)))
         return ast_ident("float", t->line);
+    if (tb != NULL && tc != NULL) {
+        AstNode *base = tern_common_base_ptr(tb, tc);
+        if (base != NULL) return base;
+    }
     if (tb != NULL) return tb;
     if (tc != NULL) return tc;
     return ast_ident("int", t->line);
@@ -6753,8 +6841,8 @@ static void tern_lower_expr(AstNode **slot, TernCtx *cx, AstList *pre) {
         AstNode *type = ternary_type(n, cx);
         char *tmp = tern_declare(cx, pre, type, NULL, line);
         lower_note(line, "hoisted a `?:` into %s plus an if/else (Vircon32 C has no ternary operator)", tmp);
-        AstNode *then_b = tern_block_rewriting(tern_assign_stmt(tmp, n->b, line), cx, line);
-        AstNode *else_b = tern_block_rewriting(tern_assign_stmt(tmp, n->c, line), cx, line);
+        AstNode *then_b = tern_block_rewriting(tern_assign_stmt(tmp, tern_conform(n->b, type, cx), line), cx, line);
+        AstNode *else_b = tern_block_rewriting(tern_assign_stmt(tmp, tern_conform(n->c, type, cx), line), cx, line);
         ast_list_append(pre, tern_if(n->a, then_b, else_b, line));
         *slot = ast_ident(tmp, line);
         return;
@@ -6845,8 +6933,8 @@ static void tern_rewrite_stmt(AstNode *s, TernCtx *cx, AstList *out) {
                 ast_list_append(out, s);
                 tern_add_local(cx, s->str1, s->type);
                 lower_note(line, "rewrote `%s = cond ? a : b` (declaration) into an if/else", s->str1);
-                AstNode *then_b = tern_block_rewriting(tern_assign_stmt(s->str1, t->b, line), cx, line);
-                AstNode *else_b = tern_block_rewriting(tern_assign_stmt(s->str1, t->c, line), cx, line);
+                AstNode *then_b = tern_block_rewriting(tern_assign_stmt(s->str1, tern_conform(t->b, s->type, cx), line), cx, line);
+                AstNode *else_b = tern_block_rewriting(tern_assign_stmt(s->str1, tern_conform(t->c, s->type, cx), line), cx, line);
                 ast_list_append(out, tern_if(t->a, then_b, else_b, line));
                 return;
             }
@@ -6863,8 +6951,9 @@ static void tern_rewrite_stmt(AstNode *s, TernCtx *cx, AstList *out) {
                 AstNode *t = s->a->b;
                 const char *name = s->a->a->str1;
                 tern_lower_expr(&t->a, cx, out);
-                AstNode *then_b = tern_block_rewriting(tern_assign_stmt(name, t->b, line), cx, line);
-                AstNode *else_b = tern_block_rewriting(tern_assign_stmt(name, t->c, line), cx, line);
+                AstNode *lhs_t = infer_expr_type(s->a->a, cx->class_decl, cx->locals);
+                AstNode *then_b = tern_block_rewriting(tern_assign_stmt(name, tern_conform(t->b, lhs_t, cx), line), cx, line);
+                AstNode *else_b = tern_block_rewriting(tern_assign_stmt(name, tern_conform(t->c, lhs_t, cx), line), cx, line);
                 ast_list_append(out, tern_if(t->a, then_b, else_b, line));
                 return;
             }
@@ -9828,9 +9917,27 @@ int g_yield_quantum = 0;                 /* 0 = off */
 const char *g_yield_func = "yield";
 const char *g_yield_counter = "get_cycle_counter";
 
+/* `--yield-func=yield` names the function as written: a C++ free function is `yield__void` in the output,
+ * so the name is looked up among the program's own free functions and its C name used. */
+static const char *yield_c_name(const char *name) {
+    if (g_c_mode) return name;
+    AstNode **cand = NULL;
+    int count = 0, cap = 0;
+    collect_free_function_candidates(name, &cand, &count, &cap);
+    const char *result = name;
+    if (count >= 1) {
+        AstNode *pick = cand[0];
+        for (int i = 0; i < count; i++) if (cand[i]->list.count == 0) { pick = cand[i]; break; }
+        FuncSemaInfo *info = (FuncSemaInfo *)pick->sema_info;
+        if (info != NULL && info->mangled_name != NULL) result = info->mangled_name;
+    }
+    free(cand);
+    return result;
+}
+
 static AstNode *yield_check(int line) {
     AstNode *cc = ast_new(AST_CALL, line);
-    cc->a = ast_ident(g_yield_counter, line);
+    cc->a = ast_ident(yield_c_name(g_yield_counter), line);
     AstNode *lim = ast_new(AST_INT_LIT, line);
     lim->ival = g_yield_quantum;
     AstNode *cmp = ast_new(AST_BINOP, line);
@@ -9838,7 +9945,7 @@ static AstNode *yield_check(int line) {
     cmp->a = cc;
     cmp->b = lim;
     AstNode *yc = ast_new(AST_CALL, line);
-    yc->a = ast_ident(g_yield_func, line);
+    yc->a = ast_ident(yield_c_name(g_yield_func), line);
     AstNode *st = ast_new(AST_EXPR_STMT, line);
     st->a = yc;
     AstNode *iff = ast_new(AST_IF, line);

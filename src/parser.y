@@ -204,6 +204,22 @@ static int parse_enum_value(const char *name, int *value) {
     return found || enum_table_find(name, value);
 }
 
+/* `const int N = 4;` (file, namespace or function scope): N is an integer constant expression, so
+ * `int a[N]` and `n::N` fold like an enumerator (a `const` integer with a constant initializer). */
+static void parse_note_const_int(const AstNode *type, int ptr, const char *name, const AstNode *init) {
+    if (g_c_mode || ptr != 0 || type == NULL || init == NULL || type->kind != AST_CONST_TYPE) return;
+    const AstNode *t = type->a;
+    if (t == NULL || t->kind != AST_IDENT || t->str1 == NULL) return;
+    if (strcmp(t->str1, "int") != 0 && strcmp(t->str1, "char") != 0 && strcmp(t->str1, "bool") != 0) return;
+    int v;
+    if (!ast_fold_int((AstNode *)init, parse_enum_value, &v)) return;
+    char *ns = parse_current_ns();
+    char buf[512];
+    enum_table_add(name, v);
+    if (ns[0] != '\0') { snprintf(buf, sizeof buf, "%s::%s", ns, name); enum_table_add(buf, v); }
+    free(ns);
+}
+
 /* Is `name` (a bare enumerator) declared in namespace `ns`? For `using a::RED;` */
 static int parse_enumerator_in_ns(const char *ns, const char *name) {
     char *full = malloc(strlen(ns) + strlen(name) + 3);
@@ -544,6 +560,15 @@ static AstNode *static_assert_decl(AstNode *cond, const char *msg, int line) {
         g_parse_errors++;
     }
     return ast_new(AST_VAR_DECL_GROUP, line);
+}
+
+/* `v.push_back({1, 2, 3})`, `f({a, b})`: a braced list as a call argument needs the parameter's type to build
+ * the object, which the transpiler does not infer. */
+static void braced_arg_error(int line) {
+    fprintf(stderr, "%s:%d: error: a braced list `{...}` as a call argument is not supported: build the object "
+            "first (`P p = {1, 2, 3}; v.push_back(p);`) or name the type (`v.push_back(P(1, 2, 3));`)\n",
+            g_current_filename, line);
+    g_parse_errors++;
 }
 
 /* `static` at file scope, when several files are linked (g_link_mode). */
@@ -936,12 +961,15 @@ static AstNode *finish_declarators(AstNode *first, AstNode *base, AstList more, 
  * shift/reduce TYPE_NAME already has, in the same four states (2, 26,
  * 218, 324 of parser.output) and nowhere else.
  */
-/* 68 -> 83 for file-scope `static` (G6, linking several files): `STATIC
+/* 83 -> 84 for `std::string("x")` / `v::Channel(0)` as an expression (primary_expr: `qualified_type '(' ...`): at a
+ * statement start `qualified_type .` followed by `(` may still be a type (type_spec) or the start of that
+ * unnamed object; the GLR fork settles it one token later, as for the out-of-line constructor above.
+ * 68 -> 83 for file-scope `static` (G6, linking several files): `STATIC
  * plain_top_decl` begins a second copy of the parser states that decide
  * between a declaration's alternatives, and so repeats the 15 shift/reduce
  * conflicts of the plain one, each resolved by the same GLR fork as its
  * twin. No new ambiguity: without that rule the count is 68. */
-%expect 83
+%expect 84
 %expect-rr 1
 /* 46 -> 47: the range-based for. After `for (` and a type, an IDENTIFIER
  * either follows an empty pointer_opt (reduce: `for (int x : v)`, and
@@ -1893,10 +1921,11 @@ func_header:
             $$->virt_spec = $7 & (VIRT_SPEC_OVERRIDE | VIRT_SPEC_FINAL);
             $$->str2 = ($7 & 1) ? strdup("const") : NULL;
         }
-    | '~' TYPE_NAME '(' ')'
+    | '~' TYPE_NAME '(' ')' opt_const
         {
             symtab_push_scope(g_symtab, NULL, 0); /* kept for symmetry with the pop in func_decl/func_def */
             $$ = ast_new(AST_FUNC_DECL, @1.first_line);
+            $$->virt_spec = $5 & (VIRT_SPEC_OVERRIDE | VIRT_SPEC_FINAL);   /* `~Spark() override { }` */
             size_t len = strlen($2) + 2;
             char *dtor_name = malloc(len);
             snprintf(dtor_name, len, "~%s", $2);
@@ -2480,6 +2509,7 @@ var_decl:
         }
     | type_spec pointer_opt IDENTIFIER opt_initializer more_plain_declarators
         {
+            parse_note_const_int($1, $2, $3, $4);
             /* The plain declarator, now with an optional comma-separated
              * tail of MORE plain declarators sharing this SAME base type
              * -- real C/C++'s own "multiple declarators in one
@@ -3687,6 +3717,15 @@ primary_expr:
     | THIS                        { $$ = ast_new(AST_THIS, @1.first_line); }
     | qualified_id_expr             { $$ = $1; }
     | '(' comma_expr ')'              { $$ = $2; }
+    | qualified_type '(' opt_arg_list ')'
+        {
+            /* `std::string("pong")`, `v::Channel(0)`: the same unnamed object / function-style cast
+             * as `Enemy(1, 2, 3)` below, the class named through its namespace (classes keep their
+             * bare names in the output). */
+            $$ = ast_new(AST_DIRECT_INIT, @1.first_line);
+            $$->str1 = strdup($1->kind == AST_QUALIFIED_ID ? $1->list.items[$1->list.count - 1]->str1 : $1->str1);
+            $$->list = $3;
+        }
     | TYPE_NAME '(' opt_arg_list ')'
         {
             /* `Enemy(1, 2, 3)` as an EXPRESSION -- an unnamed object
@@ -3961,6 +4000,12 @@ unary_expr:
             $$ = ast_new(AST_SIZEOF, @1.first_line);
             $$->type = apply_ptr($3, $4, @1.first_line);
         }
+    | SIZEOF '(' type_spec pointer_opt array_bracket_list ')'
+        {
+            /* sizeof(int[10]), sizeof(Particle[4][2]): the size of an array type */
+            $$ = ast_new(AST_SIZEOF, @1.first_line);
+            $$->type = ast_wrap_array_dims(apply_ptr($3, $4, @1.first_line), $5, @1.first_line);
+        }
     | SIZEOF unary_expr
         {
             /* sizeof expr / sizeof(expr) -- the expression-taking form.
@@ -4107,6 +4152,8 @@ opt_arg_list:
 arg_list:
       expr                  { $$ = ast_list_new(); ast_list_append(&$$, $1); }
     | arg_list ',' expr      { $$ = $1; ast_list_append(&$$, $3); }
+    | braced_init            { braced_arg_error(@1.first_line); $$ = ast_list_new(); ast_list_append(&$$, $1); }
+    | arg_list ',' braced_init { braced_arg_error(@3.first_line); $$ = $1; ast_list_append(&$$, $3); }
     ;
 
 /* Adjacent string literals concatenate, as in C/C++: "foo" "bar" is

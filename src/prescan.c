@@ -1460,6 +1460,36 @@ static int expand_file_mode_impl(const char *path, FILE *out,
                 free(line);
                 continue;
             }
+            else if (target != NULL && angle && !harvest && !g_c_mode &&
+                     (strcmp(target, "map") == 0 || strcmp(target, "unordered_map") == 0 ||
+                      strcmp(target, "set") == 0 || strcmp(target, "unordered_set") == 0 ||
+                      strcmp(target, "list") == 0 || strcmp(target, "forward_list") == 0 ||
+                      strcmp(target, "deque") == 0 || strcmp(target, "queue") == 0 ||
+                      strcmp(target, "stack") == 0)) {
+                /* the containers v32c++ does not have: say so here, not as a syntax error at the first use */
+                fprintf(stderr, "%s:%d: error: #include <%s>: std::%s is not supported -- the library has only "
+                        "std::string, std::array<T, N> and std::vector<T> (see docs/GENERICS.md); "
+                        "use a plain array or a class of your own\n", path, lineno, target, target);
+                rc = -1;
+                free(target);
+                free(word);
+                free(line);
+                continue;
+            }
+            else if (target != NULL && !angle && !harvest && !g_c_mode && g_brace_depth == 0 &&
+                     ends_with(target, ".c")) {
+                /* C source included from C++: it would reach the output as a bare #include, its
+                 * definitions unknown to v32c++ (no mangling, no types) and the file not found from
+                 * the output's folder */
+                fprintf(stderr, "%s:%d: error: #include \"%s\": a .c file cannot be included from C++ input "
+                        "(v32c++ would not see its definitions); rename it .cpp or .hpp (C++ input takes C code as it is)"
+                        "\n", path, lineno, target);
+                rc = -1;
+                free(target);
+                free(word);
+                free(line);
+                continue;
+            }
             else if (target != NULL && angle && strcmp(target, "string") == 0) {
                 /* `#include <string>`: std::string, from the header built
                  * into the transpiler (stdstring.h). Nothing reaches the

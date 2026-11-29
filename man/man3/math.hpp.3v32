@@ -1,4 +1,4 @@
-.TH MATH.HPP 3v32 "November 28, 2026" "v32c++ 20261128-dev" "v32c++ Library"
+.TH MATH.HPP 3v32 "November 29, 2026" "v32c++ 20261129-dev" "v32c++ Library"
 .SH NAME
 v32/math.hpp \- C++ overloads and helpers for Vircon32 math
 .SH SYNOPSIS

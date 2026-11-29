@@ -1079,19 +1079,22 @@ ternario, un literal repetido, `\x`, DEL, texto mixto) con la cadena de herramie
 el emulador reales. Una corrección aguas arriba serían tres líneas en `EscapeCCharacter`
 (escapar los códigos de control como `\xHH`), tras lo cual esta fase podría eliminarse.
 
-## 29. El `NULL` del SDK es -1, y una función a la que nada llama se descarta
+## 29. El `NULL` del SDK es -1 (y es `v32opt`, no el compilador, quien descarta las funciones sin llamadas)
 
 - **Vircon32 hace**: definir `NULL` como `-1`, de modo que un puntero del SDK
   «nulo» vale -1 (`malloc_first_block` antes del primer `malloc`, el `next`
-  del último `malloc_block`). Aparte, su compilador descarta una función a la
-  que nada llama, junto con los datos de un bloque `asm { }` que contenga.
+  del último `malloc_block`). El compilador estándar NO descarta una función a
+  la que nada llama (comprobado con `compile` y `v32cc`: la función y los datos
+  de su bloque `asm { }` permanecen); el optimizador `v32opt` sí la descarta,
+  y los datos con ella. `NULL` es -1 con el compilador estándar y 0 con
+  `v32cc --target-compat=v32cxx`.
 - **Para v32c++**: un `0` usado como puntero se escribe `NULL` (#5), así que
   comparar un puntero del SDK con `0` o `NULL` en el código fuente es
   correcto. Lo que no lo es: una vista entera del puntero (`(int)p == 0`, un
   recorrido sobre palabras `int *` que se detiene en 0): detente en `NULL`, o
   en -1. Una tabla guardada en un bloque `asm` (con `#include` desde un
   archivo: véase `INLINE_ASSEMBLY_SUPPORT.es.md`) vive en una función que debe
-  llamarse.
+  llamarse solo si el programa pasa por `v32opt`.
 
 ## 30. «argument X is not used» — lo avisa el compilador, se silencia a petición
 

@@ -356,11 +356,11 @@ test: all | $(OUT_DIR)
 	test -x out/146/Make.sh && test -f out/146/Make.bat && test ! -e out/146/src/Make.sh
 	bash -n out/146/Make.sh
 	grep -q 'v32c++ -I src -DFOO=1 --no-build-scripts -o obj/game.c src/game.cpp' out/146/Make.sh
-	grep -q 'png2vircon textures/extra/ship.png -o obj/extra/ship.vtex' out/146/Make.sh
+	grep -q 'png2vircon src/textures/extra/ship.png -o obj/extra/ship.vtex' out/146/Make.sh
 	grep -q 'packrom obj/gameOpt.xml -o bin/gameOpt.v32' out/146/Make.sh
 	grep -q 'command -v v32opt' out/146/Make.sh
 	grep -q 'where v32opt' out/146/Make.bat
-	grep -q 'png2vircon textures\\extra\\ship.png -o obj\\extra\\ship.vtex' out/146/Make.bat
+	grep -q 'png2vircon src\\textures\\extra\\ship.png -o obj\\extra\\ship.vtex' out/146/Make.bat
 	rm -rf out/147 && mkdir -p out/147
 	cp tests/143sample.cpp out/147/game.cpp
 	echo "my own script" > out/147/Make.sh
@@ -378,11 +378,11 @@ test: all | $(OUT_DIR)
 	cp tests/143sample.cpp out/149/src/game.cpp
 	cd out/149 && ../../$(BINC) --xml-preserve-paths -o obj/game.c src/game.cpp 1> ../149sample.txt 2>&1
 	grep -q '<binary path="obj/game.vbin" />' out/149/game.xml
-	grep -q '<texture path="textures/extra/ship.vtex" />' out/149/game.xml
+	grep -q '<texture path="src/textures/extra/ship.vtex" />' out/149/game.xml
 	grep -q '<binary path="obj/gameOpt.vbin" />' out/149/gameOpt.xml
 	test ! -e out/149/src/game.xml && test ! -e out/149/obj/game.xml
 	grep -q '^need_tool v32c$$' out/149/Make.sh && grep -q '^v32c --xml-preserve-paths --no-build-scripts' out/149/Make.sh
-	grep -q 'png2vircon textures/extra/ship.png -o textures/extra/ship.vtex' out/149/Make.sh
+	grep -q 'png2vircon src/textures/extra/ship.png -o src/textures/extra/ship.vtex' out/149/Make.sh
 	grep -q 'packrom game.xml -o bin/game.v32' out/149/Make.sh
 	$(TBIN)  -vvv -I libc -o out/150program.c tests/150sample.c 1> out/150sample.txt 2>&1
 	head -n 1 out/150program.c | grep -q '^#include "math.h"$$'
@@ -404,7 +404,10 @@ test: all | $(OUT_DIR)
 	grep -q 'hook \* h' out/152odd/odd.c
 	! grep -q '^struct plain' out/152odd/odd.c
 	$(TBIN)  -vvv    -o out/153program.c tests/153sample.cpp 1> out/153sample.txt 2>&1
-	! grep -q '^    this;$$' out/153program.c
+	@# the implicit `this` is silenced without the flag (20261129); the user's own parameters are not
+	grep -q '^    this;$$' out/153program.c
+	test "`grep -c '^    this;$$' out/153program.c`" = 1
+	! grep -q '^    tail;$$\|^    ignored;$$' out/153program.c
 	$(TBIN)  -vvv --silence-unused-args -o out/153quiet.c tests/153sample.cpp 1> out/153quiet.txt 2>&1
 	grep -q '^    this;$$' out/153quiet.c
 	grep -q '^    tail;$$' out/153quiet.c
@@ -810,7 +813,7 @@ test: all | $(OUT_DIR)
 	grep -q 'sdk_tick_count + sdk_table\[1\]' out/201stub.c
 	grep -q '^int mine = 3;' out/201stub.c
 	$(TBIN)  -vvv    -o out/202program.c tests/202sample.cpp 1> out/202sample.txt 2>&1
-	grep -q 'v32_new_arr_P_init' out/202program.c
+	grep -q 'v32_new_arr_Q_init' out/202program.c
 	sh tests/std_run.sh $(BIN) 202sample
 	sh tests/std_run.sh $(BIN) 202sample --alloc=arena -I .
 	sh tests/std_run.sh $(BIN) 202sample --alloc=gc --heap-words=16384 -I .
@@ -890,6 +893,37 @@ test: all | $(OUT_DIR)
 	test "$$(grep -c 'operator-> must be a member function taking no parameters' out/213bad.txt)" = 2
 	grep -q 'line 5: operator-> must be a member function' out/213bad.txt
 	grep -q 'line 7: operator-> must be a member function' out/213bad.txt
+	@# 20261129: correctness fixes (214, 215, 216), what the output leaves out (217), the build scripts, clear errors (218)
+	$(TBIN)  -vvv    -o out/214program.c tests/214sample.cpp 1> out/214sample.txt 2>&1
+	grep -q 'S__S__G_ref((&this->s), (&this->grid))' out/214program.c
+	grep -q 'Sp__Sp__Src_ref_int((&this->gem), (&sheet), 3)' out/214program.c
+	grep -q 'Channel__Channel__int((&this->c), 41)' out/214program.c
+	grep -q 'Node__Node__int_Node_ptr((&n1), 2, NULL)' out/214program.c
+	grep -q 'v32_new_Node__Node__int_Node_ptr(1, NULL)' out/214program.c
+	grep -q 'A__f__int(((Base \*)this), x)\|Base__f__int(((Base \*)this), x)' out/214program.c
+	sh tests/std_run.sh $(BIN) 214sample
+	$(TBIN)  -vvv    -o out/215program.c tests/215sample.cpp 1> out/215sample.txt 2>&1
+	grep -q 'T__T__T_ref((&__v32_retcpy' out/215program.c
+	sh tests/std_run.sh $(BIN) 215sample
+	$(TBIN)  -vvv    -o out/216program.c tests/216sample.cpp 1> out/216sample.txt 2>&1
+	$(TBIN)  -vvv    -o out/217program.c tests/217sample.cpp 1> out/217sample.txt 2>&1
+	! grep -q 'misc.h\|v32_new_\|v32_delete\|int i;\|sqi' out/217program.c
+	test "`grep -c '^    this;$$' out/217program.c`" = 2
+	$(TBIN)  -vvv    -o out/217new.c tests/217new.cpp 1> out/217new.txt 2>&1
+	grep -q '^#include "misc.h"$$' out/217new.c
+	grep -q 'v32_new_G__G__int' out/217new.c && grep -q 'v32_delete_G' out/217new.c && grep -q 'v32_new_arr_P' out/217new.c
+	! grep -q 'v32_new_arr_G\|v32_new_P\b\|v32_new_arr_int\|v32_new_arr_float' out/217new.c
+	$(TBIN)  -vvv --yield-points=10 --yield-func=yield --yield-counter=ticks -o out/217link.c tests/217link.cpp 1> out/217link.txt 2>&1
+	grep -q 'if ((ticks__void() > 10))' out/217link.c && grep -q '^    yield__void();$$' out/217link.c
+	! $(TBIN) -o out/218bad.c tests/218bad.cpp 1> out/218bad.txt 2>&1
+	grep -q "218bad.cpp:1: error: #include <map>: std::map is not supported" out/218bad.txt
+	! $(TBIN) -o out/218bad2.c tests/218bad2.cpp 1> out/218bad2.txt 2>&1
+	grep -q '218bad2.cpp:1: error: #include "218inc.c": a .c file cannot be included from C++ input' out/218bad2.txt
+	! $(TBIN) -o out/218bad3.c tests/218bad3.cpp 1> out/218bad3.txt 2>&1
+	grep -q 'error: static class members are not supported: use a variable or a function at file scope' out/218bad3.txt
+	! $(TBIN) -o out/218bad4.c tests/218bad4.cpp 1> out/218bad4.txt 2>&1
+	grep -q "218bad4.cpp:4: error: a braced list" out/218bad4.txt
+	sh tests/buildopts.sh $(BIN)
 	@if [ -f tools/vircon32/bin/include/video.h ]; then \
 	    echo "209bad: a C program defining SDK functions, with --alloc=arena (needs the SDK headers)"; \
 	    ! V32CXX_SDK_INCLUDE=tools/vircon32/bin/include $(TBIN) --alloc=arena -o out/209bad.c tests/209bad.c 1> out/209bad.txt 2>&1 \

@@ -11,6 +11,7 @@
 #include "debugmap.h"
 #include "prescan.h" /* prescan_is_header_struct */
 #include "macro.h"     /* macro_name_is_stable */
+#include "compat.h"     /* compat_tmpfile */
 
 /* ---- output-line tracking, for -g's debug map ---------------------------
  *
@@ -525,6 +526,7 @@ static void print_class_type_name(FILE *out, const char *name) {
  * (where print_type already handled the brackets itself, before the
  * name) -- safe to call unconditionally from either call site without
  * its own target/array-type guard at each one. */
+static void print_array_suffix(FILE *out, const AstNode *type);
 static void print_array_suffix(FILE *out, const AstNode *type) {
     if (g_target != TARGET_STANDARD || type == NULL) return;
     while (type->kind == AST_ARRAY_TYPE) {
@@ -1588,6 +1590,7 @@ static void print_expr(FILE *out, const AstNode *e) {
             fprintf(out, "sizeof(");
             if (e->type != NULL) {
                 print_type(out, e->type);
+                print_array_suffix(out, e->type);   /* standard C: `sizeof(int[10])` */
             } else {
                 print_expr(out, e->a);
             }
@@ -2054,8 +2057,9 @@ static int uses_ident(const AstNode *n, const char *name) {
  * used" for every parameter a function ignores -- `this` of a method that
  * touches no member, a callback's argument its type requires -- and stops
  * after 10 warnings. A bare `X;` statement counts as a use, so each such
- * parameter gets one as the first statement of the body. */
-static void silence_unused_params(const AstNode *func) {
+ * parameter gets one as the first statement of the body. `only_this`: just the
+ * implicit `this` (always done for C++ input; the rest need the flag). */
+static void silence_unused_params(const AstNode *func, int only_this) {
     AstNode *body = func->a;
     if (body == NULL || body->kind != AST_BLOCK) return;
     int first = 0;
@@ -2063,6 +2067,7 @@ static void silence_unused_params(const AstNode *func) {
         const AstNode *param = func->list.items[i];
         if (param == NULL || param->kind != AST_PARAM || param->str1 == NULL || param->str1[0] == '\0')
             continue;
+        if (only_this && strcmp(param->str1, "this") != 0) continue;
         if (uses_ident(body, param->str1)) continue;
         AstNode *use = ast_new(AST_IDENT, func->line);
         use->str1 = strdup(param->str1);
@@ -2122,7 +2127,10 @@ static void emit_function_definition(FILE *out, const AstNode *func) {
     if (func->list.count > 0 && strcmp(func->list.items[0]->str1, "this") == 0) {
         explain(out, 0, "C has no implicit object parameter -- this-injection gives every method an explicit 'this' as its first parameter, standing in for what C++'s own 'this' would otherwise mean");
     }
-    if (g_silence_unused && g_target == TARGET_VIRCON32) silence_unused_params(func);
+    /* the implicit `this` is the transpiler's own parameter: the user cannot avoid its warning, so it is always
+     * silenced; the user's parameters only with --silence-unused-args */
+    if (g_target == TARGET_VIRCON32 && !g_c_mode) silence_unused_params(func, !g_silence_unused);
+    else if (g_silence_unused && g_target == TARGET_VIRCON32) silence_unused_params(func, 0);
     line_marker(out, func->line, g_debug_cur_file);
     emit_function_header(out, func, name);
     fprintf(out, "\n");
@@ -2235,6 +2243,52 @@ static void seen_names_add(SeenNames *seen, const char *name) {
     seen->names[seen->count++] = name;
 }
 
+typedef struct { char **names; int count, cap; } NameSet;
+
+static void nameset_add(NameSet *s, const char *name) {
+    for (int i = 0; i < s->count; i++) if (strcmp(s->names[i], name) == 0) return;
+    if (s->count == s->cap) { s->cap = s->cap ? s->cap * 2 : 64; s->names = realloc(s->names, (size_t)s->cap * sizeof *s->names); }
+    s->names[s->count++] = strdup(name);
+}
+
+/* C++ input: a prototype (a shared header's) for a function nothing defines and nothing uses is left out --
+ * the stock compiler rejects it ("declared but not fully defined"). The names every identifier of the
+ * program uses, and every function it defines, are gathered once. */
+static NameSet g_ident_uses, g_defined_funcs;
+static int g_proto_filter_ready = 0;
+
+static void collect_ident_uses(const AstNode *n, NameSet *uses) {
+    if (n == NULL) return;
+    if (n->kind == AST_IDENT && n->str1 != NULL) nameset_add(uses, n->str1);
+    collect_ident_uses(n->a, uses);
+    collect_ident_uses(n->b, uses);
+    collect_ident_uses(n->c, uses);
+    collect_ident_uses(n->d, uses);
+    for (int i = 0; i < n->list.count; i++) collect_ident_uses(n->list.items[i], uses);
+}
+
+static void collect_defined_funcs(const AstList *decls, NameSet *defs) {
+    for (int i = 0; i < decls->count; i++) {
+        const AstNode *n = decls->items[i];
+        if (n->kind == AST_NAMESPACE_DECL) collect_defined_funcs(&n->list, defs);
+        else if (n->kind == AST_FUNC_DEF && n->b == NULL) {
+            FuncSemaInfo *info = (FuncSemaInfo *)n->sema_info;
+            nameset_add(defs, info != NULL ? info->mangled_name : n->str1);
+        }
+    }
+}
+
+static int nameset_has(const NameSet *s, const char *name) {
+    for (int i = 0; i < s->count; i++) if (strcmp(s->names[i], name) == 0) return 1;
+    return 0;
+}
+
+static int prototype_is_dead(const AstNode *n, const char *name) {
+    if (g_c_mode || n->kind != AST_FUNC_DECL || !g_proto_filter_ready) return 0;
+    if (strcmp(name, "main") == 0) return 0;
+    return !nameset_has(&g_defined_funcs, name) && !nameset_has(&g_ident_uses, name);
+}
+
 static void emit_function_prototypes_free_functions(FILE *out, const AstList *decls, SeenNames *seen) {
     for (int i = 0; i < decls->count; i++) {
         const AstNode *n = decls->items[i];
@@ -2250,7 +2304,7 @@ static void emit_function_prototypes_free_functions(FILE *out, const AstList *de
              * exactly right). */
             FuncSemaInfo *info = (FuncSemaInfo *)n->sema_info;
             const char *name = (info != NULL) ? info->mangled_name : n->str1;
-            if (!seen_names_contains(seen, name)) {
+            if (!seen_names_contains(seen, name) && !prototype_is_dead(n, name)) {
                 emit_function_prototype(out, n);
                 seen_names_add(seen, name);
             }
@@ -2452,7 +2506,7 @@ static void emit_arena_runtime(FILE *out, const AstList *decls) {
                  "    int *r = (int *)((char *)payload - %d);\n    r[1] = 0;\n}\n\n\n", rec);
 
     fprintf(out, "void __v32_arena_dtor(int id, void *obj, int count)\n{\n    int i;\n    i = 0;\n");
-    fprintf(out, "    obj = obj;\n    count = count;\n");
+    fprintf(out, "    id = id;\n    obj = obj;\n    count = count;\n");
     for (int k = 0; k < g_arena_class_count; k++) {
         const AstNode *cd = g_arena_classes[k];
         fprintf(out, "    if (id == %d) {\n        for (i = count - 1; i >= 0; i--) %s(((", k + 1,
@@ -3370,7 +3424,7 @@ static void emit_array_new_runtime_class(FILE *out, const AstNode *cd, int mode)
     else fprintf(out, " *v32_new_arr_%s(int n)\n{\n    ", cd->str1);
     print_class_type_name(out, cd->str1);
     fprintf(out, " *p;\n");
-    if (mode == 0) fprintf(out, "    int i;\n");
+    if (mode == 0 && (ctor != NULL || vt)) fprintf(out, "    int i;\n");   /* only the construction loop uses it */
     if (dtor != NULL) fprintf(out, "    char *raw;\n    int *hdr;\n");
     fprintf(out, "    if (n < 0) n = 0;\n");
     if (mode == 1) fprintf(out, "    if (k < 0) k = 0;\n    if (n < k) n = k;\n");
@@ -3749,6 +3803,131 @@ int codegen_check_sdk_clash(const AstNode *program) {
     return errors;
 }
 
+/* ---- only the allocation helpers a program uses ------------------------------------------------------
+ * Every class used to get its v32_new_* / v32_new_arr_* / v32_delete* helpers, and misc.h with them, whether
+ * or not `new` or `delete` appears (the stock compiler drops nothing: +2.9 KB of cart for a program with one
+ * class). The helpers are now rendered into a buffer first, cut into functions (each ends with a `}` in
+ * column 0), and a function is kept only when its name is used: by the program (an identifier in the AST) or
+ * by another kept helper. The runtime of --alloc=arena / gc is not filtered. */
+static int is_helper_name(const char *n) {
+    return n != NULL && (strncmp(n, "v32_new_", 8) == 0 || strncmp(n, "v32_delete", 10) == 0);
+}
+
+static void collect_helper_uses(const AstNode *n, NameSet *s) {
+    if (n == NULL) return;
+    if (n->str1 != NULL && is_helper_name(n->str1)) nameset_add(s, n->str1);
+    collect_helper_uses(n->a, s);
+    collect_helper_uses(n->b, s);
+    collect_helper_uses(n->c, s);
+    collect_helper_uses(n->d, s);
+    for (int i = 0; i < n->list.count; i++) collect_helper_uses(n->list.items[i], s);
+}
+
+static int text_has_word(const char *text, size_t len, const char *word) {
+    size_t wl = strlen(word);
+    for (size_t i = 0; i + wl <= len; i++) {
+        if (memcmp(text + i, word, wl) != 0) continue;
+        int before = (i == 0) || !(text[i - 1] == '_' || (text[i - 1] >= 'a' && text[i - 1] <= 'z') ||
+                                   (text[i - 1] >= 'A' && text[i - 1] <= 'Z') || (text[i - 1] >= '0' && text[i - 1] <= '9'));
+        char c = (i + wl < len) ? text[i + wl] : ' ';
+        int after = !(c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'));
+        if (before && after) return 1;
+    }
+    return 0;
+}
+
+typedef struct { char *text; size_t len; char name[160]; int keep; } HelperChunk;
+
+/* Renders the helper section into a buffer and filters it. Returns the text to print (malloc'd, may be
+ * empty) and, in *any_helper, whether a helper function was kept (so misc.h is needed). */
+static char *render_helpers(const AstNode *program, int *any_helper) {
+    *any_helper = 0;
+    int saved_line = g_codegen_out_line;
+    FILE *tmp = compat_tmpfile();
+    if (tmp == NULL) { perror("tmpfile"); exit(1); }
+    emit_new_delete_runtime_classes(tmp, &program->list);
+    emit_array_new_runtime_classes(tmp, &program->list);
+    emit_union_new_runtime_decls(tmp, &program->list);
+    emit_primitive_array_new_runtime(tmp);
+    emit_v32_delete(tmp);
+    emit_delete_runtime_classes(tmp, &program->list);
+    g_codegen_out_line = saved_line;
+    long size = ftell(tmp);
+    rewind(tmp);
+    char *buf = malloc((size_t)size + 1);
+    size_t got = fread(buf, 1, (size_t)size, tmp);
+    buf[got] = '\0';
+    fclose(tmp);
+
+    /* cut into functions at a `}` line in column 0 */
+    HelperChunk *chunks = NULL;
+    int nchunks = 0;
+    size_t start = 0;
+    for (size_t i = 0; i < got; i++) {
+        int at_line_start = (i == 0 || buf[i - 1] == '\n');
+        if (!(at_line_start && buf[i] == '}' && (i + 1 >= got || buf[i + 1] == '\n'))) continue;
+        size_t end = i + 1;
+        while (end < got && buf[end] == '\n') end++;
+        chunks = realloc(chunks, (size_t)(nchunks + 1) * sizeof *chunks);
+        HelperChunk *c = &chunks[nchunks++];
+        c->text = buf + start;
+        c->len = end - start;
+        c->name[0] = '\0';
+        c->keep = 1;
+        /* the function's name: the identifier before the first '(' of its first code line */
+        const char *t = c->text, *te = c->text + c->len;
+        while (t < te && (*t == '\n')) t++;
+        const char *paren = memchr(t, '(', (size_t)(te - t));
+        if (paren != NULL) {
+            const char *nb = paren;
+            while (nb > t && (nb[-1] == '_' || (nb[-1] >= 'a' && nb[-1] <= 'z') || (nb[-1] >= 'A' && nb[-1] <= 'Z') ||
+                              (nb[-1] >= '0' && nb[-1] <= '9'))) nb--;
+            size_t nl = (size_t)(paren - nb);
+            if (nl > 0 && nl < sizeof c->name) { memcpy(c->name, nb, nl); c->name[nl] = '\0'; }
+        }
+        if (is_helper_name(c->name)) c->keep = 0;
+        start = end;
+    }
+    size_t tail_start = start;     /* text after the last function: kept as it is */
+
+    NameSet used = {0};
+    collect_helper_uses(program, &used);
+    for (int i = 0; i < nchunks; i++)
+        if (!chunks[i].keep)
+            for (int u = 0; u < used.count; u++)
+                if (strcmp(used.names[u], chunks[i].name) == 0) { chunks[i].keep = 1; break; }
+    for (int changed = 1; changed; ) {          /* a kept helper may name another */
+        changed = 0;
+        for (int i = 0; i < nchunks; i++) {
+            if (chunks[i].keep) continue;
+            for (int j = 0; j < nchunks && !chunks[i].keep; j++)
+                if (j != i && chunks[j].keep && text_has_word(chunks[j].text, chunks[j].len, chunks[i].name)) {
+                    chunks[i].keep = 1;
+                    changed = 1;
+                }
+        }
+    }
+    for (int u = 0; u < used.count; u++) free(used.names[u]);
+    free(used.names);
+
+    size_t total = got - tail_start + 1;
+    for (int i = 0; i < nchunks; i++) if (chunks[i].keep) total += chunks[i].len;
+    char *result = malloc(total + 1);
+    size_t r = 0;
+    for (int i = 0; i < nchunks; i++) {
+        if (!chunks[i].keep) continue;
+        memcpy(result + r, chunks[i].text, chunks[i].len);
+        r += chunks[i].len;
+        if (is_helper_name(chunks[i].name)) *any_helper = 1;
+    }
+    memcpy(result + r, buf + tail_start, got - tail_start);
+    r += got - tail_start;
+    result[r] = '\0';
+    free(chunks);
+    free(buf);
+    return result;
+}
+
 void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
     /* Reset -g's own tracking state -- main.c is single-shot per process
      * today, so this never actually matters in practice, but costs
@@ -3809,7 +3988,45 @@ void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
      * which "any class exists" alone would never catch, silently
      * dropping misc.h and every runtime function that depends on it
      * from the output despite being called. */
+    /* Structs read from a pass-through header (prescan.c) are declared for
+     * the transpiler's benefit only: the header defines them in the output
+     * already, so they are left out of everything printed below. */
+    AstList visible = program->list;
+    visible.items = malloc(sizeof(AstNode *) * (size_t)(program->list.count + 1));
+    visible.count = 0;
+    for (int i = 0; i < program->list.count; i++) {
+        AstNode *d = program->list.items[i];
+        if (d != NULL && d->kind == AST_CLASS_DECL && prescan_is_header_struct(d->str1)) continue;
+        if (d != NULL && d->kind == AST_VAR_DECL && (d->extern_decl || d->is_extern) && prescan_is_header_var(d->str1))
+            continue;       /* `extern int x;` of a variable the header defines: that definition is the variable */
+        if (d != NULL && d->kind == AST_NAMESPACE_DECL) drop_header_var_externs(&d->list);
+        visible.items[visible.count++] = d;
+    }
+    AstNode view = *program;
+    view.list = visible;
+    program = &view;
+    if (!g_c_mode) {
+        collect_ident_uses(program, &g_ident_uses);
+        collect_defined_funcs(&program->list, &g_defined_funcs);
+        g_proto_filter_ready = 1;
+    }
+    /* The allocation helpers a program uses (see render_helpers); misc.h goes in only when something needs it. */
     int needs_misc = codegen_needs_misc(program);
+    char *helper_text = NULL;
+    int any_helper = 0;
+    if (needs_misc) {
+        if (g_alloc_arena) { g_arena_class_count = 0; collect_arena_classes(&program->list); }
+        helper_text = render_helpers(program, &any_helper);
+        /* misc.h also gives a program its rand(), exit(), memcpy()...: it stays when the program names one of them */
+        static const char *const misc_names[] = { "rand", "srand", "exit", "memset", "memcpy", "memcmp", "malloc", "free",
+            "calloc", "realloc", "malloc_start_address", "malloc_end_address", "malloc_first_block",
+            "merge_free_malloc_blocks", "reduce_malloc_block", "expand_malloc_block", NULL };
+        int uses_misc_names = 0;
+        for (int m = 0; misc_names[m] != NULL && !uses_misc_names; m++)
+            uses_misc_names = nameset_has(&g_ident_uses, misc_names[m]);
+        if (!any_helper && !g_uses_new_or_delete && !V32_ALLOC_HOOK && !uses_misc_names && g_target == TARGET_VIRCON32)
+            needs_misc = 0;   /* standard C keeps <stdlib.h>: NULL */
+    }
     if (needs_misc) {
         /* Vircon32 mode: "misc.h", Vircon32's own header providing
          * malloc/free/rand/srand/exit (among others). Standard mode:
@@ -3833,23 +4050,6 @@ void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
             fprintf(out, "#include <string.h>\n#include <setjmp.h>\n#include <stdint.h>\n");
     }
     fprintf(out, "/* Auto-generated Vircon32 C -- do not edit by hand. */\n\n");
-    /* Structs read from a pass-through header (prescan.c) are declared for
-     * the transpiler's benefit only: the header defines them in the output
-     * already, so they are left out of everything printed below. */
-    AstList visible = program->list;
-    visible.items = malloc(sizeof(AstNode *) * (size_t)(program->list.count + 1));
-    visible.count = 0;
-    for (int i = 0; i < program->list.count; i++) {
-        AstNode *d = program->list.items[i];
-        if (d != NULL && d->kind == AST_CLASS_DECL && prescan_is_header_struct(d->str1)) continue;
-        if (d != NULL && d->kind == AST_VAR_DECL && (d->extern_decl || d->is_extern) && prescan_is_header_var(d->str1))
-            continue;       /* `extern int x;` of a variable the header defines: that definition is the variable */
-        if (d != NULL && d->kind == AST_NAMESPACE_DECL) drop_header_var_externs(&d->list);
-        visible.items[visible.count++] = d;
-    }
-    AstNode view = *program;
-    view.list = visible;
-    program = &view;
     if (g_c_mode)
         for (int i = 0; i < g_c_fwd_tags.count; i++)
             fprintf(out, "struct %s;\n", g_c_fwd_tags.items[i]->str1);
@@ -3872,18 +4072,15 @@ void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
     emit_vtable_instances_classes(out, &program->list);
     if (needs_misc) {
         if (g_alloc_arena) {
-            g_arena_class_count = 0;
-            collect_arena_classes(&program->list);
             emit_arena_runtime(out, &program->list);
         } else if (g_alloc_gc) {
             emit_gc_runtime(out, &program->list);
         }
-        emit_new_delete_runtime_classes(out, &program->list);
-        emit_array_new_runtime_classes(out, &program->list);
-        emit_union_new_runtime_decls(out, &program->list);
-        emit_primitive_array_new_runtime(out);
-        emit_v32_delete(out);
-        emit_delete_runtime_classes(out, &program->list);
+    }
+    if (helper_text != NULL) {
+        for (const char *c = helper_text; *c != '\0'; c++) if (*c == '\n') g_codegen_out_line++;
+        fputs(helper_text, out);
+        free(helper_text);
     }
     emit_function_definitions_classes(out, &program->list);
     emit_function_definitions_free_functions(out, &program->list);

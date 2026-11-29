@@ -2657,7 +2657,7 @@ AstNode *sema_converting_ctor(const AstNode *class_type, const AstNode *arg_type
     if (layout == NULL) return NULL;
     AstNode *found = NULL;
     int saved = g_enum_promotes;
-    for (int pass = 0; pass < 2 && found == NULL; pass++) {
+    for (int pass = 0; pass < 3 && found == NULL; pass++) {
         g_enum_promotes = pass;
         int count = 0;
         for (int i = 0; i < layout->methods.count; i++) {
@@ -2825,7 +2825,46 @@ static int converts_by_operator(const AstNode *param_type, const AstNode *arg_ty
     return find_conversion_op(cls, param_type, 0, &ambiguous) != NULL;
 }
 
+static int type_matches_param_core(const AstNode *param_type, const AstNode *arg_type);
+
+/* Is `t` (const/typedef-stripped) one of the one-word arithmetic scalars? */
+static const char *scalar_name(const AstNode *t) {
+    while (t != NULL && t->kind == AST_CONST_TYPE) t = t->a;
+    t = resolve_typedef_chain(t);
+    while (t != NULL && t->kind == AST_CONST_TYPE) t = t->a;
+    if (t == NULL || t->kind != AST_IDENT || t->str1 == NULL) return NULL;
+    if (strcmp(t->str1, "int") == 0 || strcmp(t->str1, "float") == 0 ||
+        strcmp(t->str1, "bool") == 0 || strcmp(t->str1, "char") == 0) return t->str1;
+    return NULL;
+}
+
+/* Does an argument of type `arg_type` match a parameter of type `param_type` at the current rank
+ * (g_enum_promotes)? 0 exact, 1 + promotions (bool/char/enum -> int, char <-> int, as before),
+ * 2 + arithmetic conversions (int/bool/char/enum <-> float, int -> bool, bool/enum -> char...),
+ * 3 + a converting constructor or conversion operator. A reference ARGUMENT (`a[1]` of a
+ * std::array, a call to `int &at(int)`) is the object it names: the reference is looked through. */
 static int type_matches_param(const AstNode *param_type, const AstNode *arg_type) {
+    const AstNode *a = arg_type;
+    while (a != NULL && a->kind == AST_CONST_TYPE) a = a->a;
+    if (a != NULL && a->kind == AST_REFERENCE_TYPE && a->a != NULL) arg_type = a->a;
+    if (type_matches_param_core(param_type, arg_type)) return 1;
+    if (g_enum_promotes >= 2) {
+        const AstNode *p = param_type;
+        while (p != NULL && p->kind == AST_CONST_TYPE) p = p->a;
+        if (p != NULL && p->kind == AST_REFERENCE_TYPE) {
+            /* only a const reference binds a converted temporary */
+            return 0;
+        }
+        const AstNode *ae = arg_type;
+        while (ae != NULL && ae->kind == AST_CONST_TYPE) ae = ae->a;
+        int p_ok = scalar_name(p) != NULL;
+        int a_ok = scalar_name(ae) != NULL || sema_is_enum_type(ae);
+        if (p_ok && a_ok) return 1;
+    }
+    return 0;
+}
+
+static int type_matches_param_core(const AstNode *param_type, const AstNode *arg_type) {
     if (types_equal(param_type, arg_type)) return 1;
     const AstNode *p = param_type;
     while (p != NULL && p->kind == AST_CONST_TYPE) p = p->a;
@@ -2849,16 +2888,16 @@ static int type_matches_param(const AstNode *param_type, const AstNode *arg_type
      * and f(int) both declared, an enum argument must pick the first,
      * not be ambiguous between the two. */
     if (g_enum_promotes && p != NULL && p->kind == AST_IDENT && strcmp(p->str1, "int") == 0 &&
-        sema_is_enum_type(arg_type)) {
+        (sema_is_enum_type(arg_type) || (scalar_name(arg_type) != NULL && strcmp(scalar_name(arg_type), "bool") == 0))) {
         return 1;
     }
     /* Third pass, once nothing matched more closely: a value the
      * parameter's class can be constructed from (sema_converting_ctor).
      * convert_call_arguments then builds the object. */
-    if (g_enum_promotes >= 2 && sema_converting_ctor(param_type, arg_type) != NULL) return 1;
+    if (g_enum_promotes >= 3 && sema_converting_ctor(param_type, arg_type) != NULL) return 1;
     /* ...or an object whose class converts itself to the parameter's type
      * (a conversion operator, see above); convert_call_arguments calls it. */
-    if (g_enum_promotes >= 2 && converts_by_operator(param_type, arg_type)) return 1;
+    if (g_enum_promotes >= 3 && converts_by_operator(param_type, arg_type)) return 1;
     /* Also second-pass only: `char` and `int` stand in for each other,
      * directly and as what a pointer points to. On Vircon32 they are the
      * same one-word type, and a string literal is typed `int *` here
@@ -2959,6 +2998,55 @@ static int type_matches_param(const AstNode *param_type, const AstNode *arg_type
  * times and has no "just before" inside the loop, so a conversion there
  * is an error naming the fix.
  */
+/* ---- copy construction of objects whose class declares a copy constructor ---------------------------------
+ * `T c = a;`, passing `a` to a by-value `T` parameter and `return a;` from a function returning `T` copy the
+ * object: in C++ through the copy constructor, here too when the class declares one with a body (a class
+ * without one is copied word by word, as before). Only an lvalue is copied (`a`, `s.m`, `v[i]`, `*p`):
+ * a temporary (a call's result, `T(1)`) is built in place, as C++17 does. */
+static AstNode *user_copy_ctor(AstNode *cls) {
+    if (cls == NULL) return NULL;
+    AstNode **cands = NULL;
+    int count = 0, cap = 0;
+    collect_method_candidates(cls, cls->str1, &cands, &count, &cap);
+    AstNode *found = NULL;
+    for (int i = 0; i < count && found == NULL; i++) {
+        AstNode *m = cands[i];
+        if (m->kind != AST_FUNC_DEF || m->list.count < 1 || min_required_args(m) > 1) continue;
+        const AstNode *pt = m->list.items[0]->type;
+        while (pt != NULL && pt->kind == AST_CONST_TYPE) pt = pt->a;
+        if (pt != NULL && pt->kind == AST_REFERENCE_TYPE && type_to_value_class(pt->a) == cls) found = m;
+    }
+    free(cands);
+    return found;
+}
+
+static int is_lvalue_object_expr(const AstNode *e) {
+    if (e == NULL) return 0;
+    switch (e->kind) {
+        case AST_IDENT:
+            return e->str1 != NULL && strncmp(e->str1, "__v32_", 6) != 0;
+        case AST_MEMBER:
+        case AST_SUBSCRIPT:
+            return 1;
+        case AST_UNOP:
+            return e->str1 != NULL && strcmp(e->str1, "deref") == 0;
+        default:
+            return 0;
+    }
+}
+
+/* The class of `e` when it is an lvalue OBJECT (not a pointer or an array) of a class with a copy constructor
+ * of its own, else NULL. */
+static AstNode *copyable_object_class(AstNode *e, AstNode *current_class, LocalVarType *locals) {
+    if (!is_lvalue_object_expr(e)) return NULL;
+    const AstNode *t = infer_expr_type(e, current_class, locals);
+    while (t != NULL && (t->kind == AST_CONST_TYPE || t->kind == AST_REFERENCE_TYPE)) t = t->a;
+    t = resolve_typedef_chain(t);
+    if (t == NULL || t->kind == AST_POINTER_TYPE || t->kind == AST_ARRAY_TYPE) return NULL;
+    AstNode *cls = type_to_value_class(t);
+    return user_copy_ctor(cls) != NULL ? cls : NULL;
+}
+
 static AstList g_conv_pending;
 static int g_conv_counter = 0;
 static int g_conv_block_depth = 0;   /* inside a function body's block? */
@@ -2981,6 +3069,30 @@ static void convert_call_arguments(AstNode *site, AstNode **args, int arg_count,
             continue;
         if (value_class_of(ptype, 1) == NULL) continue;
         AstNode *atype = infer_expr_type(args[i], current_class, locals);
+        if (ptype->kind != AST_REFERENCE_TYPE && !(ptype->kind == AST_CONST_TYPE && ptype->a != NULL &&
+                                                    ptype->a->kind == AST_REFERENCE_TYPE) &&
+            g_conv_block_depth > 0 && !g_conv_in_loop_header) {
+            /* a by-value parameter of a class with a copy constructor: the argument is copied through it,
+             * into a temporary declared just before the statement (the callee does not destroy its parameter) */
+            AstNode *ccls = copyable_object_class(args[i], current_class, locals);
+            if (ccls != NULL && ccls == value_class_of(ptype, 1)) {
+                char cname[64];
+                snprintf(cname, sizeof cname, "__v32_conv%d", g_conv_counter++);
+                AstNode *cinit = ast_new(AST_DIRECT_INIT, args[i]->line);
+                ast_list_append(&cinit->list, args[i]);
+                AstNode *cdecl = ast_new(AST_VAR_DECL, args[i]->line);
+                cdecl->str1 = strdup(cname);
+                const AstNode *cvt = ptype;
+                while (cvt != NULL && cvt->kind == AST_CONST_TYPE) cvt = cvt->a;
+                cdecl->type = (AstNode *)cvt;
+                cdecl->a = cinit;
+                AstNode *cuse = ast_ident(cname, args[i]->line);
+                cdecl->file = cinit->file = cuse->file = args[i]->file;
+                ast_list_append(&g_conv_pending, cdecl);
+                args[i] = cuse;
+                continue;
+            }
+        }
         if (atype == NULL || sema_converting_ctor(ptype, atype) == NULL) continue;
         if (g_conv_block_depth == 0 || g_conv_in_loop_header) {
             sema_error(args[i]->line,
@@ -3159,12 +3271,12 @@ static void resolve_overload_generic_impl(AstNode *site, const char *name, AstNo
              * #define constants and C API call results as arguments. */
             AstNode *typed_match = NULL;
             int typed_match_count = 0;
-            for (int pass = 0; pass < 4 && typed_match_count == 0; pass++) {
-            g_enum_promotes = pass < 3 ? pass : 2; /* exact types first, then enum -> int */
+            for (int pass = 0; pass < 5 && typed_match_count == 0; pass++) {
+            g_enum_promotes = pass < 4 ? pass : 3; /* exact types, promotions, conversions, user conversions */
             for (int i = 0; i < count; i++) {
                 if (!(arg_count <= max_args(candidates[i]) &&
                       arg_count >= min_required_args(candidates[i]))) continue;
-                if ((sema_va_fixed(candidates[i]) >= 0) != (pass == 3)) continue; /* `...` last */
+                if ((sema_va_fixed(candidates[i]) >= 0) != (pass == 4)) continue; /* `...` last */
                 int viable = 1;
                 for (int j = 0; j < arg_count && j < typed_params(candidates[i]) && viable; j++) {
                     if (arg_types[j] == NULL) continue;
@@ -3206,11 +3318,11 @@ static void resolve_overload_generic_impl(AstNode *site, const char *name, AstNo
     int match_count = 0;
     /* Pass 3 is for variadic candidates alone: as in C++, matching
      * through `...` ranks below every other conversion. */
-    for (int pass = 0; pass < 4 && match_count == 0; pass++) {
-    g_enum_promotes = pass < 3 ? pass : 2;   /* exact types first, then enum -> int */
+    for (int pass = 0; pass < 5 && match_count == 0; pass++) {
+    g_enum_promotes = pass < 4 ? pass : 3;   /* exact types, promotions, conversions, user conversions */
     for (int i = 0; i < count; i++) {
         AstNode *cand = candidates[i];
-        if ((sema_va_fixed(cand) >= 0) != (pass == 3)) continue;
+        if ((sema_va_fixed(cand) >= 0) != (pass == 4)) continue;
         /* Same widened-arity-range check as the single-candidate branch
          * above (see min_required_args's own doc comment) -- a
          * candidate with trailing default parameters can match a call
@@ -3237,6 +3349,7 @@ static void resolve_overload_generic_impl(AstNode *site, const char *name, AstNo
         cr->resolved_target = match;
         site->sema_info = cr;
     } else if (match_count == 0) {
+        if (0) for (int i = 0; i < arg_count; i++) { const AstNode *t = arg_types[i]; fprintf(stderr, "argexpr kind=%d s1=%s s2=%s\n", (int)args[i]->kind, args[i]->str1 ? args[i]->str1 : "?", args[i]->str2 ? args[i]->str2 : "?"); fprintf(stderr, "arg %d kind=%d name=%s; a=%d %s line %d\n", i, t ? (int)t->kind : -1, t && t->str1 ? t->str1 : "?", t && t->a ? (int)t->a->kind : -1, t && t->a && t->a->str1 ? t->a->str1 : "?", args[i]->line); }
         sema_error(site->line, "no matching overload of '%s' for this call", name);
     } else {
         sema_error(site->line, "call to '%s' is ambiguous between %d matching overloads", name, match_count);
@@ -3335,6 +3448,29 @@ static void resolve_call(AstNode *call, AstNode *current_class, LocalVarType *lo
          * member-function fallback: a qualifier means the caller
          * deliberately reached past the enclosing class's scope. */
         name = callee->list.items[callee->list.count - 1]->str1;
+        if (callee->list.count >= 2 && current_class != NULL && callee->ival != 1) {
+            /* `Base::f(x)` inside a member of Base or of a class derived from it: the base's own f, called
+             * non-virtually on `this` (the AST_MEMBER's ival 1 tells lower.c not to dispatch through the vtable) */
+            AstNode *qc = find_class(callee->list.items[callee->list.count - 2]->str1);
+            if (qc != NULL && is_same_or_descendant(current_class, qc)) {
+                collect_method_candidates(qc, name, &candidates, &count, &cap);
+                if (count > 0) {
+                    AstNode *mem = ast_new(AST_MEMBER, call->line);
+                    mem->file = call->file;
+                    mem->str1 = strdup("->");
+                    mem->str2 = strdup(name);
+                    mem->a = ast_new(AST_THIS, call->line);
+                    mem->ival = 1;
+                    call->a = mem;
+                    resolve_overload_generic(call, name, candidates, count, call->list.items, call->list.count,
+                                             current_class, locals);
+                    return;
+                }
+                free(candidates);
+                candidates = NULL;
+                count = cap = 0;
+            }
+        }
         collect_qualified_free_function_candidates(callee, &candidates, &count, &cap);
         if (count == 0) {
             /* An UNqualified call with no candidates is normal -- it's a
@@ -3583,8 +3719,11 @@ static void resolve_member_init_list(AstNode *func, AstNode *current_class, Loca
                 entry->ival = 3;
                 continue;
             }
-            int is_bare_class_type = (resolved_type != NULL && resolved_type->kind == AST_IDENT
-                                       && find_class(resolved_type->str1) != NULL);
+            /* the member's type may be namespace-qualified (`: ch(0)` on a `v::Channel ch;`) */
+            AstNode *member_class_of_type =
+                (resolved_type != NULL && (resolved_type->kind == AST_IDENT || resolved_type->kind == AST_QUALIFIED_ID))
+                    ? type_to_class(resolved_type) : NULL;
+            int is_bare_class_type = (member_class_of_type != NULL);
             if (is_bare_class_type) {
                 /* `: mVel(vx, vy)` -- a member that is itself an object:
                  * its constructor is chosen from the arguments exactly as
@@ -3593,10 +3732,31 @@ static void resolve_member_init_list(AstNode *func, AstNode *current_class, Loca
                  * the member would otherwise get. ival = 2 tells this
                  * entry apart from the base-class one (both carry a
                  * CallResolution). */
-                AstNode *member_class = find_class(resolved_type->str1);
+                AstNode *member_class = member_class_of_type;
                 AstNode **candidates = NULL;
                 int count = 0, cap = 0;
                 collect_method_candidates(member_class, member_class->str1, &candidates, &count, &cap);
+                if (entry->list.count == 1) {
+                    /* `: name(who)` with `who` an object of the member's own class and no copy constructor
+                     * declared: the member is copied as a whole, as C++'s implicit copy constructor does */
+                    const AstNode *at = infer_expr_type(entry->list.items[0], current_class, locals);
+                    while (at != NULL && (at->kind == AST_REFERENCE_TYPE || at->kind == AST_CONST_TYPE)) at = at->a;
+                    AstNode *ac = (at != NULL && at->kind != AST_POINTER_TYPE && at->kind != AST_ARRAY_TYPE)
+                                  ? type_to_class(at) : NULL;
+                    int has_copy = 0;
+                    for (int c = 0; c < count; c++) {
+                        if (candidates[c]->list.count < 1) continue;
+                        const AstNode *pt = candidates[c]->list.items[0]->type;
+                        while (pt != NULL && pt->kind == AST_CONST_TYPE) pt = pt->a;
+                        if (pt != NULL && pt->kind == AST_REFERENCE_TYPE && type_to_class(pt->a) == member_class &&
+                            min_required_args(candidates[c]) <= 1) has_copy = 1;
+                    }
+                    if (ac != NULL && ac == member_class && !has_copy) {
+                        free(candidates);
+                        entry->ival = 1;
+                        continue;
+                    }
+                }
                 if (count == 0 && entry->list.count > 0) {
                     /* `: p{1, 2}` on a class with no constructor: its members, in order (list-initialization of
                      * an aggregate; the rest is zero). lower.c builds it (ival = 4). */
@@ -3679,7 +3839,7 @@ static int free_operator_candidates(const char *op_name, AstNode **args, int arg
         if (pass == 0) collect_free_function_candidates(op_name, out, &count, &cap);
         else collect_free_in_ns(op_name, NULL, out, &count, &cap);
         int kept = 0;
-        g_enum_promotes = 1;
+        g_enum_promotes = 2;
         for (int i = 0; i < count; i++) {
             AstNode *cand = (*out)[i];
             int ok = (cand->list.count == argc);
@@ -3801,7 +3961,7 @@ static void resolve_operator_use(AstNode *node, const char *op_name, AstNode *lh
     if (member_count > 0 && member_arg_count == 1) {
         int member_ok = 0;
         const AstNode *at = infer_expr_type(member_args[0], current_class, locals);
-        g_enum_promotes = 1;
+        g_enum_promotes = 2;
         for (int i = 0; i < member_count && !member_ok; i++) {
             AstNode *cand = member_candidates[i];
             if (cand->list.count != 1 || at == NULL || type_matches_param(cand->list.items[0]->type, at))
@@ -4197,6 +4357,30 @@ static void check_node(AstNode *n, AstNode *current_class, LocalVarType **locals
                 ast_list_append(&n->list, decl);
                 ast_list_append(&n->list, ret);
                 check_node(n, current_class, locals);
+            } else if (n->a != NULL && func != NULL && value_class_of(func->type, 0) != NULL &&
+                       func->type->kind != AST_REFERENCE_TYPE &&
+                       copyable_object_class(n->a, current_class, *locals) == value_class_of(func->type, 0)) {
+                /* `return t;` of an object whose class has a copy constructor: the returned object is a copy,
+                 *     { T __v32_retcpy0(t); return __v32_retcpy0; }
+                 * (the copy is the caller's object: lower.c does not destroy it here) */
+                static int retcpy_counter = 0;
+                char name[64];
+                snprintf(name, sizeof name, "__v32_retcpy%d", retcpy_counter++);
+                AstNode *init = ast_new(AST_DIRECT_INIT, n->line);
+                ast_list_append(&init->list, n->a);
+                AstNode *decl = ast_new(AST_VAR_DECL, n->line);
+                decl->str1 = strdup(name);
+                decl->type = func->type;
+                decl->a = init;
+                AstNode *ret = ast_new(AST_RETURN, n->line);
+                ret->a = ast_ident(name, n->line);
+                decl->file = init->file = ret->file = ret->a->file = n->file;
+                n->kind = AST_BLOCK;
+                n->a = NULL;
+                n->list = ast_list_new();
+                ast_list_append(&n->list, decl);
+                ast_list_append(&n->list, ret);
+                check_node(n, current_class, locals);
             }
             break;
         }
@@ -4296,6 +4480,19 @@ static void check_node(AstNode *n, AstNode *current_class, LocalVarType **locals
                 init->type = n->type;
                 n->a = init;
                 resolve_new_expr(init, current_class, *locals);
+            }
+            /* `T c = a;` with a copy constructor declared: the same as `T c(a);` */
+            if (n->a != NULL && n->a->kind != AST_DIRECT_INIT && n->a->kind != AST_INIT_LIST &&
+                value_class_of(n->type, 0) != NULL && n->str1 != NULL && strncmp(n->str1, "__v32_", 6) != 0) {
+                AstNode *ccls = copyable_object_class(n->a, current_class, *locals);
+                if (ccls != NULL && ccls == value_class_of(n->type, 0)) {
+                    AstNode *init = ast_new(AST_DIRECT_INIT, n->a->line);
+                    init->file = n->a->file;
+                    ast_list_append(&init->list, n->a);
+                    init->type = n->type;
+                    n->a = init;
+                    resolve_new_expr(init, current_class, *locals);
+                }
             }
             LocalVarType *lv = calloc(1, sizeof(LocalVarType)); /* calloc: zero-inits was_reference too */
             lv->name = n->str1;

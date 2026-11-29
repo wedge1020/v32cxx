@@ -392,7 +392,8 @@ ALNUM   [A-Za-z0-9_]
     g_last_ident_sym = NULL;
     Scope *sc = g_symtab->current;
     if (sc->is_class_scope) {
-        fprintf(stderr, "%s:%d: error: static class members are not supported\n",
+        fprintf(stderr, "%s:%d: error: static class members are not supported: use a variable or a function at file scope "
+                "(a namespace groups them, `namespace CounterData { int count; int next(); }`)\n",
                 g_current_filename, g_lex_lineno);
         g_parse_errors++;
     } else if (sc->parent != NULL && sc->owner_name == NULL) {
@@ -815,7 +816,8 @@ int yylex(void) {
         tok = scan_token();
         if (tok == IDENTIFIER) tag_sym = g_last_ident_sym;
     }
-    if (g_c_mode && (tok == STRUCT || tok == UNION || tok == ENUM)) {
+    if ((g_c_mode && (tok == STRUCT || tok == UNION || tok == ENUM)) ||
+        (!g_c_mode && tok == ENUM)) {      /* C++: `enum { A, B };` is anonymous too */
         YYSTYPE val = yylval;
         YYLTYPE loc = yylloc;
         g_peek_token = scan_token();

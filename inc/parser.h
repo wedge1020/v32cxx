@@ -145,7 +145,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 1112 "src/parser.y"
+#line 1140 "src/parser.y"
 
     AstNode *node;
     AstList list;

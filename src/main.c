@@ -108,14 +108,14 @@ static void print_usage(const char *prog_name) {
                      "                C (-8 >> 1 is -4); `unsigned` values are left\n"
                      "                alone. Use this when every shifted value is known\n"
                      "                to be non-negative and the extra code costs too much\n");
-    fprintf(stderr,  "  --assembler=CMD      assembler named in the generated Make.sh/Make.bat (default $V32CXX_ASSEMBLER, else assemble)\n"
+    fprintf(stderr,  "  --assembler=CMD      assembler named in the generated Make.sh/Make.bat (default $V32CXX_ASSEMBLER, else assemble; v32as with --compiler=v32cc)\n"
                      "  --assembler-style=stock|v32as   flag dialect (guessed from a name starting with v32as)\n"
                      "  --compiler=CMD       C compiler named in the generated Make.sh/Make.bat (default $V32CXX_COMPILER, else compile);\n"
                      "                       v32cc gets -S --target-compat=v32cxx, and with -g also -g (and v32as -g): v32sim then debugs by the C++ lines\n"
                      "  --compiler-style=stock|v32cc    flag dialect (guessed from a name starting with v32cc)\n"
                      "  --rename old=new     give a function/variable another name program-wide (SDK name clashes)\n"
                      "  --yield-points[=N]   insert `if (COUNTER() > N) YIELD();` at function entry, loop bodies and labels\n"
-                     "                       (default N 100000; --yield-func=NAME, --yield-counter=NAME; skip with __attribute__((no_yield)))\n"
+                     "                       (default N 100000; --yield-func=NAME, --yield-counter=NAME, source names; skip with __attribute__((no_yield)))\n"
                      "  --no-unsigned-ops\n"
                      "                leave `<`, `>`, `<=`, `>=`, `/`, `%%` as written on\n"
                      "                `unsigned` values. By default they are done as\n"
@@ -354,6 +354,22 @@ static int build_system_include_dirs(char **dirs, int max) {
                 if (n >= max) { free(libc_dir); return -1; }
                 dirs[n++] = libc_dir;
             }
+        }
+        /* A build tree (or an unpacked source tree): bin/v32c++ with v32/ (the <v32/...> veneer headers) and
+         * libc/ in the folder above bin/. */
+        char *tree = malloc(strlen(exe_dir) + 16);
+        snprintf(tree, strlen(exe_dir) + 16, "%s/../v32", exe_dir);
+        if (access(tree, R_OK) == 0) {
+            snprintf(tree, strlen(exe_dir) + 16, "%s/..", exe_dir);
+            if (n >= max) { free(tree); return -1; }
+            dirs[n++] = tree;
+            if (g_c_mode) {
+                char *libc_dir = malloc(strlen(exe_dir) + 16);
+                snprintf(libc_dir, strlen(exe_dir) + 16, "%s/../libc", exe_dir);
+                if (access(libc_dir, R_OK) == 0 && n < max) dirs[n++] = libc_dir; else free(libc_dir);
+            }
+        } else {
+            free(tree);
         }
     }
     return n;

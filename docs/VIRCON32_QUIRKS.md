@@ -1083,19 +1083,22 @@ toolchain and emulator. An upstream fix would be three lines in
 `EscapeCCharacter` (escape the control codes as `\xHH`), after which this
 phase could be dropped.
 
-## 29. The SDK's `NULL` is -1, and a function nothing calls is dropped
+## 29. The SDK's `NULL` is -1 (and `v32opt`, not the compiler, drops uncalled functions)
 
 - **Vircon32 does**: define `NULL` as `-1`, so an SDK pointer that is
   "null" holds -1 (`malloc_first_block` before the first `malloc`, the
-  `next` of the last `malloc_block`). Separately, its compiler drops a
-  function that nothing calls, together with the data in an `asm { }`
-  block inside it.
+  `next` of the last `malloc_block`). The stock compiler does NOT drop a
+  function that nothing calls (checked with `compile` and `v32cc`: the
+  function and the data of an `asm { }` block in it stay in the program);
+  the optimizer `v32opt` does drop it, and the data with it. `NULL` is -1
+  with the stock compiler and 0 with `v32cc --target-compat=v32cxx`.
 - **For v32c++**: a `0` used as a pointer prints as `NULL` (#5), so
   comparing an SDK pointer with `0` or `NULL` in source is right. What is
   not right is an integer view of the pointer (`(int)p == 0`, a walk over
   `int *` words that stops at 0): stop at `NULL`, or at -1. A table kept
   in an `asm` block (`#include`d from a file: see
-  `INLINE_ASSEMBLY_SUPPORT.md`) lives in a function that must be called.
+  `INLINE_ASSEMBLY_SUPPORT.md`) lives in a function that must be called only
+  if the program is run through `v32opt`.
 
 ## 30. "argument X is not used" -- warned by the compiler, quieted on request
 

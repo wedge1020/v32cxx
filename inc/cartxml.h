@@ -88,6 +88,9 @@ char **cart_resource_names(const CartResourceList *list, const char *tag,
 char *cart_xml_filename(const char *output_filename, const char *source_filename,
                         int preserve_paths);
 
+/* Rewrites the #texture/#sound paths to be relative to the source file's folder (once; see cartxml.c). */
+void cart_resolve_hint_paths(const char *output_filename, const char *source_filename, int preserve_paths);
+
 void emit_cart_xml(const char *output_filename, const char *source_filename,
                    int is_bios, int preserve_paths);
 

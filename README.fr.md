@@ -426,6 +426,16 @@ Vérifiées avec le transpileur actuel et le vrai compilateur Vircon32 (novembre
 - Un paramètre de tableau à deux dimensions (`void f(int g[4][4])`).
 - Gabarits, exceptions, RTTI et héritage multiple : jamais (voir ci-dessous)
 
+**Comportement en 20261129-dev** (détails dans CHANGES.md) :
+
+- Un objet de classe copié par valeur (`T c = a;`, un paramètre par valeur, `return local;`) appelle le constructeur de copie quand la classe en déclare un ; le temporaire est détruit par l'appelant.
+- `Base::methode()` dans un membre dérivé est un appel direct, non virtuel ; un ternaire de deux pointeurs dérivés affecté à un pointeur de base est converti vers la base commune ; un pointeur de fonction choisi par `?:` fonctionne dans une affectation, un initialiseur et un membre de struct.
+- Surcharges : les conversions arithmétiques (`int`/`bool`/`char`/enum vers et depuis `float`) classent sous les promotions et au-dessus des conversions utilisateur ; la correspondance exacte gagne toujours.
+- `--compiler=v32cc` implique l'assembleur `v32as` ; les chemins `#texture`/`#sound` sont écrits relatifs au dossier du fichier source ; les en-têtes du SDK sont aussi cherchés à côté d'un arbre de build (`<exe>/../v32`).
+- Le `this` inutilisé d'une méthode est réduit au silence sans option ; `--yield-func=` accepte le nom du source ; les aides `v32_new_*`/`v32_delete*` inutilisées, les prototypes C++ jamais appelés et `misc.h` (si rien ne l'utilise) ne sont plus émis.
+- `NULL` vaut -1 avec le compilateur standard et 0 avec `v32cc --target-compat=v32cxx`.
+- Toujours non pris en charge, avec une erreur plus claire : les membres `static` de classe, `std::map`/`set`/`list`/`deque`/`queue`/`stack`, une liste entre accolades en argument (`v.push_back({1, 2, 3})`) et `#include "x.c"` depuis C++.
+
 **Pris en charge avec réserves :**
 
 - **`new` de tableau** (`new T[n]`) construit par défaut chaque élément, dans
@@ -721,7 +731,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--alloc=malloc\|arena\|gc`, `--heap-words=N`, `--gc-threshold=N` | d'où vient la mémoire de `new`/`new[]`/`std::vector` : le malloc du SDK (par défaut), une arène libérée d'un bloc ou un ramasse-miettes conservateur à marquage et balayage (`<v32/memory.hpp>`) ; la taille du tas en mots et les mots alloués entre deux collectes |
 | `--yield-points[=N]` | insère `if (get_cycle_counter() > N) yield();` dans fonctions, boucles et étiquettes (`--yield-func=`, `--yield-counter=` ; `__attribute__((no_yield))` l'évite) |
 | `--rename ancien=nouveau` | renomme une fonction/variable dans tout le programme (heurts avec le SDK) |
-| `--assembler=CMD`, `--assembler-style=stock\|v32as` | assembleur nommé dans Make.sh / Make.bat (défaut : `$V32CXX_ASSEMBLER`, puis `V32CXX_ASSEMBLER` de config.h, puis `assemble`) ; un nom commençant par `v32as` est lancé avec `-B -c` / `-B -b` |
+| `--assembler=CMD`, `--assembler-style=stock\|v32as` | assembleur nommé dans Make.sh / Make.bat (défaut : `$V32CXX_ASSEMBLER`, puis `V32CXX_ASSEMBLER` de config.h, puis `assemble`, ou `v32as` si `--compiler` vaut `v32cc`) ; un nom commençant par `v32as` est lancé avec `-B -c` / `-B -b` |
 | `--silence-unused-args` | commence toute fonction qui ignore un paramètre (le `this` d'une méthode qui ne touche aucun membre, l'argument d'un callback) par un `nom;` isolé, que le compilateur Vircon32 compte comme un usage : plus d'avertissement `argument "x" is not used` (il s'arrête après 10). Un peu de code par paramètre |
 | `--mklib lib.v32a` | écrit un index de bibliothèque sur les fichiers source donnés (voir `docs/C_INPUT.fr.md`, *Bibliothèques*) |
 | `-L dir`, `-lname`, `lib.v32a` | lie avec une bibliothèque : seuls les membres dont le programme a besoin sont pris |

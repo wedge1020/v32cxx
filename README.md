@@ -405,6 +405,16 @@ Checked against  the current  transpiler and  the real  Vircon32 compiler
 - A two-dimensional array parameter (`void f(int g[4][4])`).
 - Templates, exceptions, RTTI and multiple inheritance: never (see below)
 
+**Behaviour in 20261129-dev** (details in CHANGES.md):
+
+- A class object copied by value (`T c = a;`, a by-value parameter, `return local;`) calls the copy constructor when the class declares one; the temporary is destroyed by the caller.
+- `Base::method()` inside a derived member is a direct, non-virtual call; a ternary of two derived pointers assigned to a base pointer is cast to the common base; a function pointer chosen by `?:` works in an assignment, an initializer and a struct member.
+- Overloads: arithmetic conversions (`int`/`bool`/`char`/enum to and from `float`) rank below promotions and above user conversions; an exact match always wins.
+- `--compiler=v32cc` implies the assembler `v32as`; `#texture`/`#sound` paths are written relative to the source file's folder; the SDK headers are also found beside a build tree (`<exe>/../v32`).
+- The unused `this` of a method is silenced without a flag; `--yield-func=` takes the source name of the function; unused `v32_new_*`/`v32_delete*` helpers, uncalled C++ prototypes and `misc.h` (when nothing uses it) are no longer emitted.
+- `NULL` is -1 with the stock compiler and 0 with `v32cc --target-compat=v32cxx`.
+- Still not supported, with a clearer error: `static` class members, `std::map`/`set`/`list`/`deque`/`queue`/`stack`, a braced list as a call argument (`v.push_back({1, 2, 3})`) and `#include "x.c"` from C++.
+
 **Supported with caveats:**
 
 - **Array `new`** (`new T[n]`) default-constructs every element, in order;
@@ -694,7 +704,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--yield-points[=N]` | insert `if (get_cycle_counter() > N) yield();` at function entry, loops and labels (`--yield-func=`, `--yield-counter=`; `__attribute__((no_yield))` opts out) |
 | `--alloc=malloc\|arena\|gc`, `--heap-words=N`, `--gc-threshold=N` | where `new`/`new[]`/`std::vector` memory comes from: the SDK's malloc (default), an arena released in bulk, or a conservative mark-sweep garbage collector (`<v32/memory.hpp>`); the heap's size in words, and the words allocated between collections |
 | `--rename old=new` | rename a function/variable program-wide (SDK name clashes) |
-| `--assembler=CMD`, `--assembler-style=stock\|v32as` | assembler named in the generated Make.sh / Make.bat (default: `$V32CXX_ASSEMBLER`, else config.h `V32CXX_ASSEMBLER`, else `assemble`); a name starting with `v32as` is driven with `-B -c` / `-B -b` |
+| `--assembler=CMD`, `--assembler-style=stock\|v32as` | assembler named in the generated Make.sh / Make.bat (default: `$V32CXX_ASSEMBLER`, else config.h `V32CXX_ASSEMBLER`, else `assemble`, or `v32as` when `--compiler` is `v32cc`); a name starting with `v32as` is driven with `-B -c` / `-B -b` |
 | `--mklib lib.v32a` | write a library index over the source files given (see `docs/C_INPUT.md`, *Libraries*) |
 | `-L dir`, `-lname`, `lib.v32a` | link with a library: only the members the program needs are taken in |
 | `--allow-undefined` | with several input files, make a used-but-never-defined function or `extern` variable a warning instead of a link error |

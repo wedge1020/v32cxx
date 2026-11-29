@@ -71,3 +71,5 @@
 210gc     210sample --alloc=gc --heap-words=16384
 212arena  212sample --alloc=arena
 212gc     212sample --alloc=gc --heap-words=16384
+214arena  214sample --alloc=arena
+214gc     214sample --alloc=gc --heap-words=16384

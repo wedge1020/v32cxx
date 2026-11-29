@@ -211,8 +211,44 @@ static void write_cart_xml(const char *output_filename, const char *source_filen
     free(vbin_path);
 }
 
+/* `#texture` / `#sound` paths are relative to the folder of the source file (as v32as and v32lua read
+ * theirs), not to wherever v32c++ happens to run or the build script sits: with src/main.cpp and
+ * "../assets/ship.png" the file is assets/ship.png beside src/. The list is rewritten once, before the
+ * XML and the scripts are written: to the path from the current folder, or -- with --xml-preserve-paths,
+ * where the XML lists the path as written -- to the path from the XML's own folder. A source in the
+ * current folder (a flat project) leaves every path as it was written. */
+void cart_resolve_hint_paths(const char *output_filename, const char *source_filename, int preserve_paths) {
+    static int done = 0;
+    if (done) return;
+    done = 1;
+    char *src_dir = path_dirname(source_filename);
+    if (strcmp(src_dir, ".") == 0) { free(src_dir); return; }
+    char *xml_dir = NULL;
+    if (preserve_paths) {
+        char *xml = cart_xml_filename(output_filename, source_filename, 1);
+        xml_dir = path_dirname(xml);
+        free(xml);
+    }
+    CartResourceList *lists[2] = { &g_cart_textures, &g_cart_sounds };
+    for (int l = 0; l < 2; l++) {
+        for (int i = 0; i < lists[l]->count; i++) {
+            char *name = lists[l]->items[i].filename;
+            if (name[0] == '/' || name[0] == '\\' || (name[0] != '\0' && name[1] == ':')) continue;   /* absolute */
+            size_t cap = strlen(src_dir) + strlen(name) + 2;
+            char *joined = malloc(cap);
+            snprintf(joined, cap, "%s/%s", src_dir, name);
+            lists[l]->items[i].filename = path_relative_to(xml_dir != NULL ? xml_dir : ".", joined);
+            free(joined);
+            free(name);
+        }
+    }
+    free(src_dir);
+    free(xml_dir);
+}
+
 void emit_cart_xml(const char *output_filename, const char *source_filename,
                    int is_bios, int preserve_paths) {
+    cart_resolve_hint_paths(output_filename, source_filename, preserve_paths);
     g_warn_collisions = 1;
     write_cart_xml(output_filename, source_filename, is_bios, preserve_paths, "");
     g_warn_collisions = 0;   /* the Opt twin would only repeat the warnings */

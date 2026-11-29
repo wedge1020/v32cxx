@@ -158,15 +158,20 @@ static void put_bat(FILE *f, const char *s) {
  * $V32CXX_ASSEMBLER, then config.h's V32CXX_ASSEMBLER choose another. A tool
  * whose file name starts with "v32as" is driven in its own dialect (it needs
  * an explicit --cart/--bios and -B for a VBIN); --assembler-style=stock|v32as
- * overrides that guess. */
+ * overrides that guess. With --compiler=v32cc (or a compiler whose name starts with "v32cc") and no assembler
+ * named, the assembler is v32as. */
 int         g_build_debug = 0;      /* v32c++ -g: the generated scripts pass -g on to the compiler and the assembler */
 const char *g_assembler = NULL;
 const char *g_assembler_style = NULL;
 
+int compiler_is_v32cc(void);
 static const char *assembler_cmd(void) {
     if (g_assembler != NULL && *g_assembler) return g_assembler;
     const char *e = getenv(V32CXX_ASSEMBLER_ENV_VAR);
     if (e != NULL && *e) return e;
+    /* v32cc writes local labels (`.return:`) the stock assembler rejects: its own assembler goes with it
+     * unless one was named (--assembler, $V32CXX_ASSEMBLER) */
+    if (compiler_is_v32cc()) return "v32as";
     return V32CXX_ASSEMBLER;
 }
 
@@ -446,6 +451,7 @@ void emit_build_scripts(const char *prog, const char *output_filename, const cha
                         int is_bios, int preserve_paths,
                         const char *const *args, const int *arg_is_path,
                         int arg_count) {
+    cart_resolve_hint_paths(output_filename, source_filename, preserve_paths);
     Plan pl;
     memset(&pl, 0, sizeof pl);
     pl.prog = prog;

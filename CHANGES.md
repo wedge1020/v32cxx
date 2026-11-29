@@ -1,5 +1,72 @@
 # v32c++ changes
 
+## 20261129-dev
+
+Fixes from the bug list CXXBUGS.md (items 1-31). The generated C changes only where a bug is fixed, plus these
+deliberate differences: unused `v32_new_*`/`v32_delete*` helpers, uncalled C++ prototypes and an unneeded
+`#include "misc.h"` are no longer written; `this;` starts a method that ignores `this` (no flag); `id = id;` in
+`__v32_arena_dtor`. Checked with `make realcheck`: 247 programs compiled and assembled (0 failed), 178 cartridges
+pass in v32sim (the `214arena` / `214gc` variants included); the demos' output differs from 20261128 only in those ways.
+
+### Correctness
+
+- 7: a reference parameter of a constructor, a member-initializer call or a base-constructor delegation gets its `&`
+  (`fixup_ctor_reference_args` now runs on all three), also for a file-scope object passed as `const T&` (21).
+- 10: a member initialized from an object of its own class (`: name(who)`) resolves its copy constructor (`ival = 1`
+  plain copy when the class declares none); a qualified class name (`std::string`) is accepted.
+- 9/12: overload resolution ranks four levels: exact, promotion (bool/char/enum to int), arithmetic conversion
+  (int/bool/char/enum to and from float) and user conversion; an exact or better match always wins, and a reference
+  argument is matched by its referred type.
+- 13/14: a function pointer chosen by `?:` works in an assignment, an initializer and a struct member initializer;
+  the ternary takes the target pointer type.
+- 15: a literal `0` passed to a pointer parameter of a constructor prints `NULL`.
+- 19: copy constructor: `T c = a;` is a direct initialization, a class argument by value is copied into a `__v32_convN`
+  temp, and `return local;` copies through `__v32_retcpyN`; the caller destroys the temp. Without a declared copy
+  constructor nothing changes.
+- 23: `Base::f(x)` inside a member of Base or a derived class is a direct non-virtual call.
+- 24: a ternary of two derived pointers assigned or initialized to a base pointer is cast to the common base.
+
+### Build scripts and tools
+
+- 2: `--compiler=v32cc` implies the assembler `v32as` unless `--assembler` or `$V32CXX_ASSEMBLER` names one.
+- 3: `#texture` / `#sound` paths are written relative to the source file's folder in the cart XML and Make.sh
+  (unchanged for a source in the current folder; tests 146 and 149 now expect `src/textures/...`).
+- 8: the SDK headers are also found in a build tree: `<exe>/../v32` (and `../libc` for `v32c`).
+- 31: `--yield-func=` / `--yield-counter=` accept the source name of the function or counter.
+
+### Output
+
+- 11: `int i;` is written in a function only when it needs a constructor or vtable loop.
+- 22: the implicit `this` of a method that ignores it is silenced by default (test 153 expects `this;`).
+- 25: C++ prototypes of functions nothing calls and that have no definition are dropped.
+- 27: `__v32_arena_dtor` ends with `id = id;` (no unused-argument warning).
+- 4: unused `v32_new_*`/`v32_delete*` helpers are not emitted; `misc.h` is included only when a helper, new/delete,
+  the allocation hook or an SDK `misc.h` name (`rand`, `exit`, `memcpy`, `malloc`...) is used (Vircon32 target).
+- 16: a destructor with a trailing virt-specifier (`~Name() override`) parses.
+- 17: functional cast `std::string(x)` and `Type(args)` with a qualified type is a direct initialization.
+- 18: `const int N = 8;` can size an array; an anonymous `enum { ... }` is accepted in C++.
+- 5: `sizeof(int[10])` is accepted (standard C prints the array type).
+
+### Errors and documentation
+
+- 6/20: `static` class members stay unsupported; the error now suggests a file-scope variable or a namespace.
+- 26: `#include <map>` (and `unordered_map`, `set`, `unordered_set`, `list`, `forward_list`, `deque`, `queue`, `stack`)
+  is an error saying so. 30: `#include "x.c"` from C++ is an error. 29: a braced list as a call argument
+  (`v.push_back({1, 2, 3})`) is an error with the working spelling (`std::string(x) + ...` works).
+- 1: VIRCON32_QUIRKS #29 (English, Spanish, French) says the stock compiler does not drop uncalled functions and
+  `v32opt` does. 28: `NULL` is -1 with the stock compiler and 0 with `v32cc --target-compat=v32cxx` (README).
+- README (English, Spanish, French) has a "Behaviour in 20261129-dev" block; `docs/AGENTS.md` is updated. The manual
+  pages carry only the new version stamp (their option text is not re-translated: stale for the points above).
+- Grammar: `%expect 84` (was 83: `qualified_type '('` for item 17) and `%expect-rr 1`.
+
+### Tests
+
+New `214sample` (items 7, 21, 10, 9/12, 13, 14, 15, 23, 24; also `--alloc=arena` and `gc`), `215sample` (19, 16, 18, 5),
+`216sample` (std::string cast, Vircon32 only), `217sample` / `217new` / `217link` (no unused helpers, dead prototype,
+`this;`, yield names), `218bad` .. `218bad4` (error messages), `tests/buildopts.sh` (2, 3, 8). Expectations of 146,
+149, 153 and 202 changed on purpose. Left as before: `std::string b(a);` has no copy-constructor candidate, and in
+`--target=standard` `&call()` of a by-value string is still emitted.
+
 ## 20261128-dev
 
 Output folders that do not exist yet are created; no change to the transpiler's output.

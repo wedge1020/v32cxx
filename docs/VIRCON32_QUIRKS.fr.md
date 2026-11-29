@@ -1013,19 +1013,21 @@ ternaire, un littéral répété, `\x`, DEL, texte mixte) avec la vraie chaîne 
 vrai émulateur. Une correction en amont tiendrait en trois lignes dans `EscapeCCharacter`
 (échapper les codes de contrôle en `\xHH`), après quoi cette phase pourrait être supprimée.
 
-## 29. Le `NULL` du SDK vaut -1, et une fonction que rien n'appelle est supprimée
+## 29. Le `NULL` du SDK vaut -1 (et c'est `v32opt`, pas le compilateur, qui supprime les fonctions jamais appelées)
 
 - **Vircon32 fait** : définir `NULL` comme `-1`, de sorte qu'un pointeur du
   SDK « nul » contient -1 (`malloc_first_block` avant le premier `malloc`, le
-  `next` du dernier `malloc_block`). Par ailleurs, son compilateur supprime
-  une fonction que rien n'appelle, avec les données d'un bloc `asm { }` qu'elle
-  contient.
+  `next` du dernier `malloc_block`). Le compilateur standard ne supprime PAS une
+  fonction que rien n'appelle (vérifié avec `compile` et `v32cc` : la fonction
+  et les données de son bloc `asm { }` restent) ; l'optimiseur `v32opt` la
+  supprime, données comprises. `NULL` vaut -1 avec le compilateur standard et 0
+  avec `v32cc --target-compat=v32cxx`.
 - **Pour v32c++** : un `0` utilisé comme pointeur s'écrit `NULL` (#5) ;
   comparer un pointeur du SDK à `0` ou `NULL` dans le source est donc juste.
   Ce qui ne l'est pas : une vue entière du pointeur (`(int)p == 0`, un parcours
   de mots `int *` qui s'arrête à 0) : arrêtez-vous à `NULL`, ou à -1. Une table
   gardée dans un bloc `asm` (inclus depuis un fichier : voir
-  `INLINE_ASSEMBLY_SUPPORT.fr.md`) vit dans une fonction qui doit être appelée.
+  `INLINE_ASSEMBLY_SUPPORT.fr.md`) vit dans une fonction qui doit être appelée seulement si le programme passe par `v32opt`.
 
 ## 30. « argument X is not used » — signalé par le compilateur, tu sur demande
 
