@@ -358,8 +358,12 @@ test: all | $(OUT_DIR)
 	grep -q 'v32c++ -I src -DFOO=1 --no-build-scripts -o obj/game.c src/game.cpp' out/146/Make.sh
 	grep -q 'png2vircon src/textures/extra/ship.png -o obj/extra/ship.vtex' out/146/Make.sh
 	grep -q 'packrom obj/gameOpt.xml -o bin/gameOpt.v32' out/146/Make.sh
-	grep -q 'command -v v32opt' out/146/Make.sh
-	grep -q 'where v32opt' out/146/Make.bat
+	grep -q 'command -v "$$V32OPT"' out/146/Make.sh
+	grep -q 'V32OPT_FLAGS="$${V32OPT_FLAGS:--O3}"' out/146/Make.sh
+	grep -q '"$$V32OPT" $$V32OPT_FLAGS obj/game.asm -o obj/gameOpt.asm' out/146/Make.sh
+	grep -q 'rm -f bin/gameOpt.v32' out/146/Make.sh
+	grep -q 'where "%V32OPT%"' out/146/Make.bat
+	grep -q 'if exist bin\\gameOpt.v32 del bin\\gameOpt.v32' out/146/Make.bat
 	grep -q 'png2vircon src\\textures\\extra\\ship.png -o obj\\extra\\ship.vtex' out/146/Make.bat
 	rm -rf out/147 && mkdir -p out/147
 	cp tests/143sample.cpp out/147/game.cpp

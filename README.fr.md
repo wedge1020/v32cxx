@@ -856,7 +856,11 @@ lui. Chaque script vérifie d'abord que les outils utilisés sont dans le `PATH`
 (si `v32c++`, `compile`... manque, il s'arrête avec « X is needed to build »). Si
 `v32opt` est trouvé à l'exécution, la version optimisée (`v32opt -O3`,
 `gameOpt.vbin`, `gameOpt.xml`, `bin/gameOpt.v32`) est aussi produite ; sinon elle
-est ignorée avec une note. Un `Make.sh`/`Make.bat` que v32c++ n'a pas écrit n'est
+est ignorée avec une note. `NO_OPT` (n'importe quelle valeur) la saute, `V32OPT`
+nomme un autre optimiseur et `V32OPT_FLAGS` remplace `-O3`, comme dans les
+scripts de v32as, v32cc et v32lua. Un échec dans les étapes optimisées n'est
+qu'un avertissement, et un `bin/gameOpt.v32` antérieur est supprimé au début de
+chaque compilation. Un `Make.sh`/`Make.bat` que v32c++ n'a pas écrit n'est
 jamais écrasé (un avertissement est affiché). `--no-build-scripts` désactive
 tout cela, tout comme `-x`.
 

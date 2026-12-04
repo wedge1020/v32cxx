@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH MOUSE.HPP 3v32 "29 novembre 2026" "v32c++ 20261129-dev" "Bibliothèque v32c++"
+.TH MOUSE.HPP 3v32 "4 décembre 2026" "v32c++ 20261204-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/mouse.hpp \- v32::Mouse, une souris v32io sur un port de manette
 .SH SYNOPSIS

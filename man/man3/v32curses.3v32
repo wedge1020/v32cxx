@@ -1,4 +1,4 @@
-.TH V32CURSES 3v32 "November 29, 2026" "v32c++ 20261129-dev" "v32c++ Library"
+.TH V32CURSES 3v32 "December 4, 2026" "v32c++ 20261204-dev" "v32c++ Library"
 .SH NAME
 v32curses \- classic curses on the Vircon32 text screen
 .SH SYNOPSIS

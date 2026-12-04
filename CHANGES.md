@@ -1,5 +1,20 @@
 # v32c++ changes
 
+## 20261204-dev
+
+From the v32opt tutorial of v32ref: the generated scripts handle the optimized twin as v32as's, v32cc's and v32lua's do.
+
+- **`NO_OPT`, `V32OPT` and `V32OPT_FLAGS` in `Make.sh` and `Make.bat`.** The scripts ran `v32opt -O3` by name whenever
+  it was on the `PATH`. Now `NO_OPT` (any value) skips the optimized build, `V32OPT` names the optimizer (default
+  `v32opt`) and `V32OPT_FLAGS` its options (default `-O3`): `V32OPT_FLAGS=-Os ./Make.sh`. Without them the scripts
+  build what they built before.
+- **A failed optimized build no longer fails the build.** An error from v32opt, or from assembling or packing its
+  output, was `BUILD FAILED` (from v32opt's step, before the regular cartridge was even assembled). It is now a
+  warning (`warning: v32opt failed -- skipping the optimized (Opt) build`, ...) and the regular cartridge is built.
+- **An old optimized cartridge is removed.** Every run deletes `bin/NAMEOpt.v32` first, so after a build that skipped
+  or failed the optimized steps, the twin in `bin/` is never one from an earlier version of the program.
+- `src/buildscript.c`; README (en/es/fr); test 146 in the Makefile checks the new lines. `make test` passes.
+
 ## 20261129-dev
 
 Fixes from the bug list CXXBUGS.md (items 1-31). The generated C changes only where a bug is fixed, plus these

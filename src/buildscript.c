@@ -246,15 +246,19 @@ static void write_sh(FILE *f, const Plan *pl) {
     fputs("need_tool packrom\n", f);
     if (pl->ntex) fputs("need_tool png2vircon\n", f);
     if (pl->nsnd) fputs("need_tool wav2vircon\n", f);
-    fputs("\n# the optimizer is optional: without it only the regular build is made\n"
+    fputs("\n# the optimizer is optional: without it (or with NO_OPT set) only the regular build is made;\n"
+          "# V32OPT names another v32opt, V32OPT_FLAGS changes its options (default -O3)\n"
+          "V32OPT=\"${V32OPT:-v32opt}\"\nV32OPT_FLAGS=\"${V32OPT_FLAGS:--O3}\"\n"
           "HAVE_OPT=0\n"
-          "if command -v v32opt >/dev/null 2>&1; then\n    HAVE_OPT=1\nelse\n"
-          "    echo \"note: v32opt not found in PATH -- skipping the optimized (Opt) build\"\nfi\n", f);
+          "if [ -z \"$NO_OPT\" ] && command -v \"$V32OPT\" >/dev/null 2>&1; then\n    HAVE_OPT=1\nelse\n"
+          "    echo \"note: v32opt not used -- skipping the optimized (Opt) build\"\nfi\n", f);
     fputs("\n# create the output folders, since the development tools will not\n", f);
     fputs("mkdir -p bin\n", f);
     for (int i = 0; i < pl->dirs.count; i++) {
         fputs("mkdir -p ", f); put_sh(f, pl->dirs.items[i]); fputc('\n', f);
     }
+    fputs("# an optimized cartridge from an earlier build is not current: it is made again below, or not at all\nrm -f ", f);
+    put_sh(f, pl->rom_opt); fputc('\n', f);
 
     sh_section(f, "Transpile to Vircon32 C");
     fputs(pl->prog, f);
@@ -265,14 +269,16 @@ static void write_sh(FILE *f, const Plan *pl) {
     sh_section(f, "Compile the C code");
     put_sh(f, compiler_cmd()); fputs(compiler_flags(pl->bios), f); put_sh(f, pl->c); fputs(" -o ", f); put_sh(f, pl->asm_);
     fputs(" || abort_build\n", f);
-    fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    v32opt -O3 ", f); put_sh(f, pl->asm_);
-    fputs(" -o ", f); put_sh(f, pl->asm_opt); fputs(" || abort_build\nfi\n", f);
+    fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    \"$V32OPT\" $V32OPT_FLAGS ", f); put_sh(f, pl->asm_);
+    fputs(" -o ", f); put_sh(f, pl->asm_opt);
+    fputs(" || { echo \"warning: v32opt failed -- skipping the optimized (Opt) build\"; HAVE_OPT=0; }\nfi\n", f);
 
     sh_section(f, "Assemble the ASM code");
     put_sh(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_sh(f, pl->asm_); fputs(" -o ", f); put_sh(f, pl->vbin);
     fputs(" || abort_build\n", f);
     fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    ", f); put_sh(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_sh(f, pl->asm_opt);
-    fputs(" -o ", f); put_sh(f, pl->vbin_opt); fputs(" || abort_build\nfi\n", f);
+    fputs(" -o ", f); put_sh(f, pl->vbin_opt);
+    fputs(" || { echo \"warning: the optimized code did not assemble -- skipping the optimized (Opt) build\"; HAVE_OPT=0; }\nfi\n", f);
 
     if (pl->ntex) {
         sh_section(f, "Convert the PNG textures");
@@ -293,7 +299,8 @@ static void write_sh(FILE *f, const Plan *pl) {
     fputs("packrom ", f); put_sh(f, pl->xml); fputs(" -o ", f); put_sh(f, pl->rom);
     fputs(" || abort_build\n", f);
     fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    packrom ", f); put_sh(f, pl->xml_opt);
-    fputs(" -o ", f); put_sh(f, pl->rom_opt); fputs(" || abort_build\nfi\n", f);
+    fputs(" -o ", f); put_sh(f, pl->rom_opt);
+    fputs(" || { echo \"warning: the optimized cartridge was not packed\"; rm -f ", f); put_sh(f, pl->rom_opt); fputs("; }\nfi\n", f);
 
     fputs("\necho\necho BUILD SUCCESSFUL\n", f);
 }
@@ -326,16 +333,20 @@ static void write_bat(FILE *f, const Plan *pl) {
                    "    echo ERROR: %s is needed to build, but was not found in PATH\r\n"
                    "    goto :failed\r\n)\r\n", needed[i], needed[i]);
     }
-    fputs("\r\nREM the optimizer is optional: without it only the regular build is made\r\n"
+    fputs("\r\nREM the optimizer is optional: without it (or with NO_OPT set) only the regular build is made;\r\n"
+          "REM V32OPT names another v32opt, V32OPT_FLAGS changes its options (default -O3)\r\n"
+          "if not defined V32OPT set V32OPT=v32opt\r\nif not defined V32OPT_FLAGS set V32OPT_FLAGS=-O3\r\n"
           "set HAVE_OPT=0\r\n"
-          "where v32opt >nul 2>nul\r\nif not errorlevel 1 set HAVE_OPT=1\r\n"
-          "if \"%HAVE_OPT%\"==\"0\" echo note: v32opt not found in PATH -- skipping the optimized Opt build\r\n", f);
+          "if not defined NO_OPT (\r\n    where \"%V32OPT%\" >nul 2>nul\r\n    if not errorlevel 1 set HAVE_OPT=1\r\n)\r\n"
+          "if \"%HAVE_OPT%\"==\"0\" echo note: v32opt not used -- skipping the optimized Opt build\r\n", f);
     fputs("\r\nREM create the output folders, since the development tools will not\r\n"
           "if not exist bin mkdir bin\r\n", f);
     for (int i = 0; i < pl->dirs.count; i++) {
         fputs("if not exist ", f); put_bat_path(f, pl->dirs.items[i]);
         fputs(" mkdir ", f); put_bat_path(f, pl->dirs.items[i]); fputs("\r\n", f);
     }
+    fputs("REM an optimized cartridge from an earlier build is not current: it is made again below, or not at all\r\n"
+          "if exist ", f); put_bat_path(f, pl->rom_opt); fputs(" del ", f); put_bat_path(f, pl->rom_opt); fputs("\r\n", f);
 
     bat_section(f, "Transpile to Vircon32 C");
     fputs(pl->prog, f);
@@ -349,14 +360,16 @@ static void write_bat(FILE *f, const Plan *pl) {
     bat_section(f, "Compile the C code");
     put_bat(f, compiler_cmd()); fputs(compiler_flags(pl->bios), f); put_bat_path(f, pl->c); fputs(" -o ", f); put_bat_path(f, pl->asm_);
     fputs(" || goto :failed\r\n", f);
-    fputs("if \"%HAVE_OPT%\"==\"1\" v32opt -O3 ", f); put_bat_path(f, pl->asm_);
-    fputs(" -o ", f); put_bat_path(f, pl->asm_opt); fputs(" || goto :failed\r\n", f);
+    fputs("if \"%HAVE_OPT%\"==\"1\" \"%V32OPT%\" %V32OPT_FLAGS% ", f); put_bat_path(f, pl->asm_);
+    fputs(" -o ", f); put_bat_path(f, pl->asm_opt);
+    fputs(" || (echo warning: v32opt failed -- skipping the optimized Opt build& set HAVE_OPT=0)\r\n", f);
 
     bat_section(f, "Assemble the ASM code");
     put_bat(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_bat_path(f, pl->asm_); fputs(" -o ", f); put_bat_path(f, pl->vbin);
     fputs(" || goto :failed\r\n", f);
     fputs("if \"%HAVE_OPT%\"==\"1\" ", f); put_bat(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_bat_path(f, pl->asm_opt);
-    fputs(" -o ", f); put_bat_path(f, pl->vbin_opt); fputs(" || goto :failed\r\n", f);
+    fputs(" -o ", f); put_bat_path(f, pl->vbin_opt);
+    fputs(" || (echo warning: the optimized code did not assemble -- skipping the optimized Opt build& set HAVE_OPT=0)\r\n", f);
 
     if (pl->ntex) {
         bat_section(f, "Convert the PNG textures");
@@ -377,7 +390,8 @@ static void write_bat(FILE *f, const Plan *pl) {
     fputs("packrom ", f); put_bat_path(f, pl->xml); fputs(" -o ", f); put_bat_path(f, pl->rom);
     fputs(" || goto :failed\r\n", f);
     fputs("if \"%HAVE_OPT%\"==\"1\" packrom ", f); put_bat_path(f, pl->xml_opt);
-    fputs(" -o ", f); put_bat_path(f, pl->rom_opt); fputs(" || goto :failed\r\n", f);
+    fputs(" -o ", f); put_bat_path(f, pl->rom_opt);
+    fputs(" || (echo warning: the optimized cartridge was not packed& del ", f); put_bat_path(f, pl->rom_opt); fputs(" 2>nul)\r\n", f);
     fputs("goto :succeeded\r\n\r\n:failed\r\necho.\r\necho BUILD FAILED\r\nexit /b 1\r\n\r\n"
           ":succeeded\r\necho.\r\necho BUILD SUCCESSFUL\r\nexit /b 0\r\n", f);
 }
