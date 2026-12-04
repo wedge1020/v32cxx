@@ -721,6 +721,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `-g` | écrit une carte de débogage ligne C / ligne C++, `<sortie>.c.debug` |
 | `--compiler=CMD` | le compilateur C qu'appellent les scripts de construction (défaut `compile`, ou `$V32CXX_COMPILER`) ; `v32cc` reçoit `-S --target-compat=v32cxx` et, avec `-g`, `-g` |
 | `--compiler-style=stock\|v32cc` | force la façon d'appeler `--compiler` quand son nom ne le dit pas |
+| `--compiler-opt=OPT`, `--assembler-opt=OPT` | une option de plus pour le compilateur C / l'assembleur dans Make.sh et Make.bat, après celles de v32c++ (répétable, un argument chacune) ; `--compiler=v32cc --compiler-opt=-O1` fait écrire à v32cc les indications que lit v32opt |
 | `--line-markers` | écrit `#line N "file.cpp"` avant chaque fonction et instruction du C, pour v32cc (voir [Débogage avec v32sim](#débogage-avec-v32sim)) |
 | `--target=vircon32`/`v32` | C Vircon32 (la valeur par défaut) |
 | `--target=standard`/`std` | C standard portable à la place |

@@ -14,6 +14,12 @@ From the v32opt tutorial of v32ref: the generated scripts handle the optimized t
 - **An old optimized cartridge is removed.** Every run deletes `bin/NAMEOpt.v32` first, so after a build that skipped
   or failed the optimized steps, the twin in `bin/` is never one from an earlier version of the program.
 - `src/buildscript.c`; README (en/es/fr); test 146 in the Makefile checks the new lines. `make test` passes.
+- **`--compiler-opt=OPT` and `--assembler-opt=OPT`.** There was no way to give the C compiler or the assembler an
+  option of its own: `--compiler='v32cc -O1'` became `need_tool 'v32cc -O1'`, which fails. Each `--compiler-opt` adds
+  one argument to the compile line, after v32c++'s own flags; each `--assembler-opt` one to both assemble lines
+  (regular and Opt). Repeatable, kept in order, quoted one by one; they are not repeated on the script's own v32c++
+  line. `--compiler=v32cc --compiler-opt=-O1` gives v32opt the `;@hints` header and v32cc's `;@fn` lines.
+  `src/main.c`, `src/buildscript.c`; `--help`, man pages and README (en/es/fr); `tests/buildopts.sh`.
 
 ## 20261129-dev
 

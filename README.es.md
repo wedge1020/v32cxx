@@ -715,6 +715,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `-g` | escribe un mapa de depuración línea de C / línea de C++, `<salida>.c.debug` |
 | `--compiler=CMD` | el compilador de C que llaman los scripts de compilación (por defecto `compile`, o `$V32CXX_COMPILER`); `v32cc` recibe `-S --target-compat=v32cxx` y, con `-g`, `-g` |
 | `--compiler-style=stock\|v32cc` | fuerza cómo se invoca `--compiler` cuando su nombre no lo dice |
+| `--compiler-opt=OPC`, `--assembler-opt=OPC` | una opción más para el compilador de C / el ensamblador en Make.sh y Make.bat, tras las propias de v32c++ (repetible, un argumento cada una); `--compiler=v32cc --compiler-opt=-O1` hace que v32cc escriba las pistas que lee v32opt |
 | `--line-markers` | escribe `#line N "file.cpp"` antes de cada función y sentencia del C, para v32cc (ver [Depuración con v32sim](#depuración-con-v32sim)) |
 | `--target=vircon32`/`v32` | C de Vircon32 (el valor por defecto) |
 | `--target=standard`/`std` | C estándar portable en su lugar |

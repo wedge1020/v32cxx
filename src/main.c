@@ -49,6 +49,7 @@ int g_signed_shift = 1;        /* cleared by --no-signed-shift */
 extern const char *g_rename_from[32], *g_rename_to[32];
 extern int g_rename_count;
 extern const char *g_assembler, *g_assembler_style, *g_compiler, *g_compiler_style;
+extern int add_tool_opt(int compiler, const char *opt);
 extern int g_build_debug;
 extern int g_yield_quantum;
 extern const char *g_yield_func, *g_yield_counter;
@@ -98,7 +99,7 @@ static char *invoked_name(const char *argv0) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
+    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
     fprintf(stderr, "  -o output.c   write generated Vircon32 C to this file (default:\n"
                      "                <input> with its extension replaced by .c)\n");
     fprintf(stderr,  "  --no-signed-shift\n"
@@ -113,6 +114,8 @@ static void print_usage(const char *prog_name) {
                      "  --compiler=CMD       C compiler named in the generated Make.sh/Make.bat (default $V32CXX_COMPILER, else compile);\n"
                      "                       v32cc gets -S --target-compat=v32cxx, and with -g also -g (and v32as -g): v32sim then debugs by the C++ lines\n"
                      "  --compiler-style=stock|v32cc    flag dialect (guessed from a name starting with v32cc)\n"
+                     "  --compiler-opt=OPT   one more option for the C compiler in Make.sh/Make.bat (repeatable; e.g. -O1 for v32cc's v32opt hints)\n"
+                     "  --assembler-opt=OPT  one more option for the assembler in Make.sh/Make.bat (repeatable)\n"
                      "  --rename old=new     give a function/variable another name program-wide (SDK name clashes)\n"
                      "  --yield-points[=N]   insert `if (COUNTER() > N) YIELD();` at function entry, loop bodies and labels\n"
                      "                       (default N 100000; --yield-func=NAME, --yield-counter=NAME, source names; skip with __attribute__((no_yield)))\n"
@@ -546,6 +549,8 @@ int  main (int  argc, char **argv)
         { "assembler-style", required_argument, 0, 0x10b },
         { "compiler", required_argument, 0, 0x10d },
         { "compiler-style", required_argument, 0, 0x10e },
+        { "compiler-opt", required_argument, 0, 0x112 },
+        { "assembler-opt", required_argument, 0, 0x113 },
         { "yield-counter", required_argument, 0, 0x108 },
         { "mklib", required_argument, 0, 0x102 },
         { "alloc", required_argument, 0, 0x10f },
@@ -691,6 +696,13 @@ int  main (int  argc, char **argv)
                     return 2;
                 }
                 g_compiler_style = optarg;
+                break;
+            case 0x112:
+            case 0x113:
+                if (add_tool_opt(opt == 0x112, optarg) != 0) {
+                    fprintf(stderr, "error: at most 32 --%s options\n", opt == 0x112 ? "compiler-opt" : "assembler-opt");
+                    return 2;
+                }
                 break;
             case 0x10a:
                 g_assembler = optarg;
@@ -1104,6 +1116,9 @@ int  main (int  argc, char **argv)
                             /* --compiler stays: the script's own v32c++ run needs it to know that -g means #line markers */
                             if (strcmp(a, "--assembler") == 0 || strcmp(a, "--assembler-style") == 0) { i++; continue; }
                             if (strncmp(a, "--assembler=", 12) == 0 || strncmp(a, "--assembler-style=", 18) == 0) continue;
+                            /* the tool options live on the compile and assemble lines, not this one */
+                            if (strcmp(a, "--compiler-opt") == 0 || strcmp(a, "--assembler-opt") == 0) { i++; continue; }
+                            if (strncmp(a, "--compiler-opt=", 15) == 0 || strncmp(a, "--assembler-opt=", 16) == 0) continue;
                             if (strcmp(a, "-o") == 0) { i++; continue; }
                             if (strncmp(a, "-o", 2) == 0) continue;
                             if (strcmp(a, "-x") == 0 || strcmp(a, "--no-xml") == 0 ||

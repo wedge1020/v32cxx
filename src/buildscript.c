@@ -201,6 +201,19 @@ static const char *assembler_flags(int bios) {
 const char *g_compiler = NULL;
 const char *g_compiler_style = NULL;
 
+/* --compiler-opt=OPT and --assembler-opt=OPT (repeatable): extra options put
+ * after the tool's own flags on both of its lines (the regular and the Opt
+ * build), each one quoted on its own, in the order given. */
+#define MAX_TOOL_OPTS 32
+const char *g_compiler_opts[MAX_TOOL_OPTS]; int g_compiler_nopts = 0;
+const char *g_assembler_opts[MAX_TOOL_OPTS]; int g_assembler_nopts = 0;
+
+int add_tool_opt(int compiler, const char *opt) {
+    if (compiler) { if (g_compiler_nopts >= MAX_TOOL_OPTS) return -1; g_compiler_opts[g_compiler_nopts++] = opt; }
+    else { if (g_assembler_nopts >= MAX_TOOL_OPTS) return -1; g_assembler_opts[g_assembler_nopts++] = opt; }
+    return 0;
+}
+
 static const char *compiler_cmd(void) {
     if (g_compiler != NULL && *g_compiler) return g_compiler;
     const char *e = getenv(V32CXX_COMPILER_ENV_VAR);
@@ -226,6 +239,10 @@ static const char *compiler_flags(int bios) {
 }
 
 /* ---- Make.sh ---------------------------------------------------------- */
+
+static void sh_opts(FILE *f, const char **o, int n) {
+    for (int i = 0; i < n; i++) { put_sh(f, o[i]); fputc(' ', f); }
+}
 
 static void sh_section(FILE *f, const char *title) {
     fprintf(f, "\necho\necho %s\necho --------------------------\n", title);
@@ -267,16 +284,16 @@ static void write_sh(FILE *f, const Plan *pl) {
     fputc(' ', f); put_sh(f, pl->src); fputs(" || abort_build\n", f);
 
     sh_section(f, "Compile the C code");
-    put_sh(f, compiler_cmd()); fputs(compiler_flags(pl->bios), f); put_sh(f, pl->c); fputs(" -o ", f); put_sh(f, pl->asm_);
+    put_sh(f, compiler_cmd()); fputs(compiler_flags(pl->bios), f); sh_opts(f, g_compiler_opts, g_compiler_nopts); put_sh(f, pl->c); fputs(" -o ", f); put_sh(f, pl->asm_);
     fputs(" || abort_build\n", f);
     fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    \"$V32OPT\" $V32OPT_FLAGS ", f); put_sh(f, pl->asm_);
     fputs(" -o ", f); put_sh(f, pl->asm_opt);
     fputs(" || { echo \"warning: v32opt failed -- skipping the optimized (Opt) build\"; HAVE_OPT=0; }\nfi\n", f);
 
     sh_section(f, "Assemble the ASM code");
-    put_sh(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_sh(f, pl->asm_); fputs(" -o ", f); put_sh(f, pl->vbin);
+    put_sh(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); sh_opts(f, g_assembler_opts, g_assembler_nopts); put_sh(f, pl->asm_); fputs(" -o ", f); put_sh(f, pl->vbin);
     fputs(" || abort_build\n", f);
-    fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    ", f); put_sh(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_sh(f, pl->asm_opt);
+    fputs("if [ \"$HAVE_OPT\" = 1 ]; then\n    ", f); put_sh(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); sh_opts(f, g_assembler_opts, g_assembler_nopts); put_sh(f, pl->asm_opt);
     fputs(" -o ", f); put_sh(f, pl->vbin_opt);
     fputs(" || { echo \"warning: the optimized code did not assemble -- skipping the optimized (Opt) build\"; HAVE_OPT=0; }\nfi\n", f);
 
@@ -313,6 +330,10 @@ static void put_bat_path(FILE *f, const char *s) {
     to_backslashes(c);
     put_bat(f, c);
     free(c);
+}
+
+static void bat_opts(FILE *f, const char **o, int n) {
+    for (int i = 0; i < n; i++) { put_bat(f, o[i]); fputc(' ', f); }
 }
 
 static void bat_section(FILE *f, const char *title) {
@@ -358,16 +379,16 @@ static void write_bat(FILE *f, const Plan *pl) {
     fputc(' ', f); put_bat_path(f, pl->src); fputs(" || goto :failed\r\n", f);
 
     bat_section(f, "Compile the C code");
-    put_bat(f, compiler_cmd()); fputs(compiler_flags(pl->bios), f); put_bat_path(f, pl->c); fputs(" -o ", f); put_bat_path(f, pl->asm_);
+    put_bat(f, compiler_cmd()); fputs(compiler_flags(pl->bios), f); bat_opts(f, g_compiler_opts, g_compiler_nopts); put_bat_path(f, pl->c); fputs(" -o ", f); put_bat_path(f, pl->asm_);
     fputs(" || goto :failed\r\n", f);
     fputs("if \"%HAVE_OPT%\"==\"1\" \"%V32OPT%\" %V32OPT_FLAGS% ", f); put_bat_path(f, pl->asm_);
     fputs(" -o ", f); put_bat_path(f, pl->asm_opt);
     fputs(" || (echo warning: v32opt failed -- skipping the optimized Opt build& set HAVE_OPT=0)\r\n", f);
 
     bat_section(f, "Assemble the ASM code");
-    put_bat(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_bat_path(f, pl->asm_); fputs(" -o ", f); put_bat_path(f, pl->vbin);
+    put_bat(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); bat_opts(f, g_assembler_opts, g_assembler_nopts); put_bat_path(f, pl->asm_); fputs(" -o ", f); put_bat_path(f, pl->vbin);
     fputs(" || goto :failed\r\n", f);
-    fputs("if \"%HAVE_OPT%\"==\"1\" ", f); put_bat(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); put_bat_path(f, pl->asm_opt);
+    fputs("if \"%HAVE_OPT%\"==\"1\" ", f); put_bat(f, assembler_cmd()); fputs(assembler_flags(pl->bios), f); bat_opts(f, g_assembler_opts, g_assembler_nopts); put_bat_path(f, pl->asm_opt);
     fputs(" -o ", f); put_bat_path(f, pl->vbin_opt);
     fputs(" || (echo warning: the optimized code did not assemble -- skipping the optimized Opt build& set HAVE_OPT=0)\r\n", f);
 

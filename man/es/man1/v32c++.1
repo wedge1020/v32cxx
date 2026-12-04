@@ -44,6 +44,10 @@ v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .RB [ \-\-compiler=\c
 .IR cmd ]
 .RB [ \-\-compiler\-style=stock | v32cc ]
+.RB [ \-\-compiler\-opt=\c
+.IR opt ]
+.RB [ \-\-assembler\-opt=\c
+.IR opt ]
 .RB [ \-\-silence\-unused\-args ]
 .RB [ \-\-allow\-undefined ]
 .RB [ \-\-list\-warnings ]
@@ -428,6 +432,9 @@ Ensamblador que nombran Make.sh y Make.bat. Por defecto: la variable de entorno 
 .TP
 .BR \-\-compiler =\fICMD\fR
 Compilador de C que nombran Make.sh y Make.bat. Por defecto: la variable de entorno \fBV32CXX_COMPILER\fR, luego \fBcompile\fR. Un nombre que empiece por \fBv32cc\fR se ejecuta como \fBv32cc \-S \-\-target\-compat=v32cxx\fR, y con \fB\-g\fR también \fB\-g\fR (el ensamblador recibe \fB\-g\fR también, y \fB\-\-line\-markers\fR queda implícito, de modo que \fBv32sim\fR depura por las líneas de C++); \fB\-\-compiler\-style\fR=\fBstock\fR|\fBv32cc\fR cambia esa suposición.
+.TP
+.BR \-\-compiler\-opt =\fIOPC\fR ", " \-\-assembler\-opt =\fIOPC\fR
+Una opción más para el compilador de C (o el ensamblador) en los Make.sh y Make.bat generados, tras las que le da v32c++; repetible, en orden, cada una un solo argumento. Las del ensamblador van en sus dos líneas (la compilación normal y la optimizada). Ejemplo: \fB\-\-compiler=v32cc \-\-compiler\-opt=\-O1\fR hace que v32cc escriba las pistas que lee v32opt.
 .TP
 .B \-\-reject\-bit\-fields
 Trata un miembro de campo de bits

@@ -1,6 +1,7 @@
 #!/bin/sh
 # 20261129: --compiler=v32cc implies --assembler=v32as (unless one is named); #texture/#sound paths are
 # relative to the source file; <v32/...> headers are found from a build tree (bin/ beside v32/).
+# 20261204: --compiler-opt / --assembler-opt add options to the compile and assemble lines.
 # usage: buildopts.sh BIN
 BIN=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 HERE=$(pwd)
@@ -24,6 +25,16 @@ grep -q '^myasm ' Make.sh || fail "\$V32CXX_ASSEMBLER was overridden"
 rm -f Make.sh Make.bat
 "$BIN" -o hello.c hello.cpp >/dev/null 2>&1
 grep -q '^assemble ' Make.sh || fail "the default assembler changed"
+
+# 2b: options for the compiler and the assembler, in order, quoted, on both builds; not on the v32c++ line
+rm -f Make.sh Make.bat
+"$BIN" --compiler=v32cc --compiler-opt=-O1 --compiler-opt --emit-hints --assembler-opt='-W x' -o hello.c hello.cpp >/dev/null 2>&1 || fail "--compiler-opt"
+grep -q '^v32cc -S --target-compat=v32cxx -O1 --emit-hints hello.c -o hello.asm' Make.sh || fail "compiler options: $(grep '^v32cc' Make.sh)"
+grep -q "^v32as -B -c '-W x' hello.asm -o hello.vbin" Make.sh || fail "assembler options: $(grep '^v32as' Make.sh)"
+grep -q "^    v32as -B -c '-W x' helloOpt.asm" Make.sh || fail "assembler options, Opt build"
+grep -q '^v32c++ --compiler=v32cc --no-build-scripts' Make.sh || fail "tool options on the v32c++ line: $(grep '^v32c++' Make.sh)"
+tr -d '\r' < Make.bat | grep -q '^v32cc -S --target-compat=v32cxx -O1 --emit-hints hello.c -o hello.asm' || fail "compiler options in Make.bat"
+tr -d '\r' < Make.bat | grep -q '^v32as -B -c "-W x" hello.asm' || fail "assembler options in Make.bat"
 
 # 3: hint paths are relative to the source file
 mkdir -p "$T/b/src" "$T/b/assets" && cd "$T/b" || exit 1

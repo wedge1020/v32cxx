@@ -694,6 +694,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `-g` | write a C-line/C++-line debug map, `<output>.c.debug` |
 | `--compiler=CMD` | the C compiler the build scripts call (default `compile`, or `$V32CXX_COMPILER`); `v32cc` gets `-S --target-compat=v32cxx` and, with `-g`, `-g` |
 | `--compiler-style=stock\|v32cc` | force how `--compiler` is called when its name does not say |
+| `--compiler-opt=OPT`, `--assembler-opt=OPT` | one more option for the C compiler / the assembler in Make.sh and Make.bat, after v32c++'s own flags (repeatable, one argument each); `--compiler=v32cc --compiler-opt=-O1` makes v32cc write the hints v32opt reads |
 | `--line-markers` | write `#line N "file.cpp"` before each function and statement of the C, for v32cc (see [Debugging with v32sim](#debugging-with-v32sim)) |
 | `--target=vircon32`/`v32` | Vircon32 C (the default) |
 | `--target=standard`/`std` | portable standard C instead |
