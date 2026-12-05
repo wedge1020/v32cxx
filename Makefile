@@ -12,7 +12,7 @@ TBIN    = $(BIN) --no-build-scripts
 # V32CC=path/to/v32cc makes `make test` also push the --line-markers output through v32cc -g
 V32CC   ?=
 
-CC      = gcc
+CC      = cc
 CFLAGS  = -Wall -Wextra -g -I$(INC_DIR) -MMD -MP
 # -MMD -MP: every object also writes obj/<name>.d listing the headers it
 # actually included, pulled in by the `-include` at the bottom of this
