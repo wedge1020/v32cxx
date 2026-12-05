@@ -1,5 +1,30 @@
 # v32c++ changes
 
+## 20261205-dev
+
+- **Makefile: the first `make` learns the included files.** The run that writes the `Makefile` writes no dependency file, so the first `make` took the output as current and a changed include went unnoticed. The compile rule now touches a stamp (`NAME.d.made`), and `make` compiles again whenever something else wrote the output last (the generating run, `Make.sh`, a command typed by hand).
+- `--help` prints the usage and exits 0 (it printed "unrecognized option" first).
+- **`--build-scripts[=sh,bat,make]`** chooses the build scripts; `make` writes a GNU `Makefile` that rebuilds what
+  changed (sources, headers, libraries) and has a `clean` target. The default is still `sh,bat` with the XML.
+  **`--build-script-dir=DIR`** puts them elsewhere; **`-MD` / `-MF FILE`** write a make dependency file;
+  `--titleopt` is accepted as well as `--title-opt`.
+- **MEDIAtoVIRCON in the asset conversion.** PNG and WAV are converted by `png2vircon` and `wav2vircon` as before;
+  MEDIAtoVIRCON stands in when the stock converter is not found (`FORCE_MEDIACONV=1`: always). Other media (`.jpg`,
+  `.gif`, `.bmp`, `.tga`, `.webp`, `.mp3`, `.ogg`, `.flac`, ...) are converted by it; `MEDIACONV` names the program. In
+  a BIOS build the sounds it converts get `--bios`. A project with only PNG and WAV does not need it.
+- **The same messages in every tool's scripts**: `note: v32opt not used -- skipping the optimized (Opt) build`,
+  `warning: v32opt failed -- skipping the optimized (Opt) build`, `warning: the optimized code did not assemble --
+  skipping the optimized (Opt) build`, `warning: the optimized cartridge was not packed`, `ERROR: NAME is needed to
+  build, but was not found in PATH`, `ERROR: NAME is needed to convert media other than PNG and WAV, but was not found
+  in PATH`. The shared part of the generators is `v32build.h`, the same file in v32as, v32cc, v32c++ and v32lua.
+- **Media paths.** A `.jpg` (and the like) used to be given to `png2vircon`, which cannot read it. Two assets that
+  would become the same converted file are now told apart (by folder, else `_2`, `_3`, with a warning) instead of
+  sharing it.
+- **`Make.sh` and `Make.bat`** take `V32CXX`, `PACKROM`, `PNG2VIRCON` and `WAV2VIRCON`.
+- `src/buildscript.c`, `inc/buildscript.h`, `inc/v32build.h`, `src/cartxml.c`, `src/prescan.c`, `src/main.c`; `--help`,
+  README and man pages (en/es/fr). Tests: `tests/buildopts.sh`, `tests/debug_flow.sh`, tests 146 and 149 in the
+  Makefile.
+
 ## 20261204-dev
 
 From the v32opt tutorial of v32ref: the generated scripts handle the optimized twin as v32as's, v32cc's and v32lua's do.

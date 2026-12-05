@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH AUDIO.HPP 3v32 "4 décembre 2026" "v32c++ 20261204-dev" "Bibliothèque v32c++"
+.TH AUDIO.HPP 3v32 "5 décembre 2026" "v32c++ 20261205-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/audio.hpp \- aides C++ pour le SPU de Vircon32 : canaux et sons
 .SH SYNOPSIS

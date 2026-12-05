@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH MEMCARD.HPP 3v32 "4 de diciembre de 2026" "v32c++ 20261204-dev" "Biblioteca v32c++"
+.TH MEMCARD.HPP 3v32 "5 de diciembre de 2026" "v32c++ 20261205-dev" "Biblioteca v32c++"
 .SH NOMBRE
 v32/memcard.hpp \- v32::MemoryCard, una ranura de guardado con firma comprobada
 .SH SINOPSIS

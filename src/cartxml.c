@@ -6,6 +6,8 @@
 #include "driver.h"
 #include "pathutil.h"
 #include "buildscript.h"
+#include "v32build.h"
+#include <ctype.h>
 
 /* Collision warnings are printed once per run, not once per XML written. */
 static int g_warn_collisions = 1;
@@ -54,6 +56,55 @@ static char *name_with_depth(const char *filename, int depth, const char *ext,
     return result;
 }
 
+/* ASCII case-insensitive equality: two names that differ only in case are one file on Windows. */
+static int same_name(const char *a, const char *b) {
+    for (; *a && *b; a++, b++)
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+    return *a == *b;
+}
+
+/* "a/./b.png", "./a/b.png" and "a//b.png" are one file */
+static char *plain_path(const char *path) {
+    char *r = malloc(strlen(path) + 1), *o = r;
+    for (const char *p = path; *p; ) {
+        if (p[0] == '.' && (p[1] == '/' || p[1] == '\\') && (o == r || o[-1] == '/')) { p += 2; continue; }
+        if ((*p == '/' || *p == '\\') && o != r) {
+            if (o[-1] != '/') *o++ = '/';
+            p++;
+            continue;
+        }
+        *o++ = *p == '\\' ? '/' : *p;
+        p++;
+    }
+    *o = '\0';
+    return r;
+}
+
+static int same_file_listed(const char *a, const char *b) {
+    char *x = plain_path(a), *y = plain_path(b);
+    int same = strcmp(x, y) == 0;
+    free(x); free(y);
+    return same;
+}
+
+/* do two files lie in one folder (so that no number of directory names tells them apart)? */
+static int same_folder(const char *a, const char *b) {
+    char *x = plain_path(a), *y = plain_path(b);
+    char *xd = path_dirname(x), *yd = path_dirname(y);
+    int same = strcmp(xd, yd) == 0;
+    free(x); free(y); free(xd); free(yd);
+    return same;
+}
+
+/* is `name` taken by a different file already named? */
+static int name_taken(const CartResourceList *list, char **names, int count, int i, const char *name) {
+    for (int j = 0; j < count; j++)
+        if (j != i && names[j] != NULL && same_name(names[j], name) &&
+            !same_file_listed(list->items[j].filename, list->items[i].filename))
+            return j;
+    return -1;
+}
+
 /* (Exported: buildscript.c needs the same names.)
  * Works out the XML path of every entry of `list` (malloc'd array of
  * malloc'd strings; caller frees). With `preserve_paths` it is the
@@ -62,32 +113,42 @@ static char *name_with_depth(const char *filename, int depth, const char *ext,
  * later one keeps just enough of its own directories to be unique:
  * "textures/ship.png" then "textures/extra/ship.png" give "ship.vtex"
  * and "extra/ship.vtex" (so packrom wants the second in <xml dir>/extra/).
- * The first asset to claim a name always keeps the short form. */
+ * Files that directories cannot tell apart (ship.png and ship.jpg in one
+ * folder) are told apart by a suffix: ship.vtex, ship_2.vtex. A file that is
+ * converted already (.vtex/.vsnd) takes its name first. */
 char **cart_resource_names(const CartResourceList *list, const char *tag,
                            const char *ext, int preserve_paths) {
     char **names = calloc((size_t)list->count + 1, sizeof *names);
-    for (int i = 0; i < list->count; i++) {
-        if (preserve_paths) {
-            names[i] = replace_extension(list->items[i].filename, ext);
-            continue;
-        }
-        int depth = 1, total = 1, clash;
-        for (;;) {
-            free(names[i]);
-            names[i] = name_with_depth(list->items[i].filename, depth, ext, &total);
-            clash = 0;
-            for (int j = 0; j < i; j++) {
-                if (strcmp(names[j], names[i]) != 0) continue;
-                if (strcmp(list->items[j].filename, list->items[i].filename) == 0)
-                    continue;   /* the very same file listed twice */
-                clash = 1;
-                if (depth >= total && g_warn_collisions)
-                    v32_warnf("cart-name", "---- warning: %s '%s' and '%s' both become '%s' in the XML ----\n",
-                            tag, list->items[j].name, list->items[i].name, names[i]);
-                break;
+    int sound = strcmp(ext, ".vsnd") == 0;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < list->count; i++) {
+            const char *filename = list->items[i].filename;
+            if ((v32b_kind(filename, sound) == V32B_NATIVE) != (pass == 0)) continue;
+            int depth = 1, total = 1, other;
+            char *name;
+            for (;;) {
+                if (preserve_paths) name = replace_extension(filename, ext);
+                else name = name_with_depth(filename, depth, ext, &total);
+                other = name_taken(list, names, list->count, i, name);
+                if (other < 0 || preserve_paths || depth >= total ||
+                    same_folder(list->items[other].filename, filename)) break;
+                free(name);
+                depth++;
             }
-            if (!clash || depth >= total) break;
-            depth++;
+            if (other >= 0) {
+                char *stem = replace_extension(name, "");
+                char *next = malloc(strlen(stem) + strlen(ext) + 16);
+                int n = 2;
+                do sprintf(next, "%s_%d%s", stem, n++, ext);
+                while (name_taken(list, names, list->count, i, next) >= 0);
+                if (g_warn_collisions)
+                    v32_warnf("cart-name", "---- warning: %s '%s' and '%s' would both be '%s' in the XML: '%s' is written as '%s' ----\n",
+                              tag, list->items[other].name, list->items[i].name, name, list->items[i].name, next);
+                free(stem);
+                free(name);
+                name = next;
+            }
+            names[i] = name;
         }
     }
     return names;

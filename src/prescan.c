@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <unistd.h> /* access() */
 #include "prescan.h"
+FILE *v32_fopen_out(const char *path, const char *mode);   /* pathutil.h (whose path_dirname this file has its own of) */
 #include "compat.h"
 #include "generic.h"
 #include "stdstring.h"
@@ -1235,6 +1236,44 @@ static int check_cart_hint_name(const char *line, const char *path, int lineno) 
     return 0;
 }
 
+/* the files read, for -MD */
+static char **g_deps;
+static int g_ndeps;
+
+static void dep_add(const char *path) {
+    for (int i = 0; i < g_ndeps; i++)
+        if (strcmp(g_deps[i], path) == 0) return;
+    g_deps = realloc(g_deps, (size_t)(g_ndeps + 1) * sizeof *g_deps);
+    g_deps[g_ndeps++] = strdup(path);
+}
+
+static void dep_put(FILE *f, const char *s) {
+    for (; *s; s++) {
+        if (*s == ' ' || *s == '#') fputc('\\', f);
+        else if (*s == '$') fputc('$', f);
+        fputc(*s == '\\' ? '/' : *s, f);
+    }
+}
+
+int prescan_write_deps(const char *file, const char *target, const char *const *inputs, int ninputs,
+                       const char *const *libs, int nlibs) {
+    FILE *f = v32_fopen_out(file, "w");
+    if (f == NULL) return -1;
+    for (int i = 0; i < ninputs; i++) dep_add(inputs[i]);
+    for (int i = 0; i < nlibs; i++) dep_add(libs[i]);
+    dep_put(f, target);
+    fputc(':', f);
+    for (int i = 0; i < g_ndeps; i++) { fputc(' ', f); dep_put(f, g_deps[i]); }
+    fputc('\n', f);
+    for (int i = 0; i < g_ndeps; i++) {
+        int is_input = 0;
+        for (int k = 0; k < ninputs; k++) if (strcmp(g_deps[i], inputs[k]) == 0) is_input = 1;
+        if (is_input) continue;
+        fputc('\n', f); dep_put(f, g_deps[i]); fputs(":\n", f);
+    }
+    return fclose(f) == 0 ? 0 : -1;
+}
+
 static int expand_file_mode_impl(const char *path, FILE *out,
                                  char *const *dirs, int ndirs, int is_top, int harvest);
 
@@ -1259,6 +1298,10 @@ static int expand_file_mode_impl(const char *path, FILE *out,
                     path, strerror(errno));
         return -1;
     }
+
+    if (strcmp(path, BUILTIN_STRING_PATH) != 0 && strcmp(path, BUILTIN_ATOMIC_PATH) != 0 &&
+        strcmp(path, BUILTIN_FRAMES_PATH) != 0)
+        dep_add(path);
 
     char *canonical = canonical_path(path);
     if (path_set_contains(&g_once_set, canonical)) {

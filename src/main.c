@@ -21,6 +21,7 @@
 #include "pathutil.h"
 #include "cartxml.h"
 #include "buildscript.h"
+#include "v32build.h"
 #include "debugmap.h"
 #include "prescan.h"
 #include "cmode.h"
@@ -99,7 +100,7 @@ static char *invoked_name(const char *argv0) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
+    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--build-scripts[=sh,bat,make]] [--build-script-dir=DIR] [-MD] [-MF file] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
     fprintf(stderr, "  -o output.c   write generated Vircon32 C to this file (default:\n"
                      "                <input> with its extension replaced by .c)\n");
     fprintf(stderr,  "  --no-signed-shift\n"
@@ -109,13 +110,13 @@ static void print_usage(const char *prog_name) {
                      "                C (-8 >> 1 is -4); `unsigned` values are left\n"
                      "                alone. Use this when every shifted value is known\n"
                      "                to be non-negative and the extra code costs too much\n");
-    fprintf(stderr,  "  --assembler=CMD      assembler named in the generated Make.sh/Make.bat (default $V32CXX_ASSEMBLER, else assemble; v32as with --compiler=v32cc)\n"
+    fprintf(stderr,  "  --assembler=CMD      assembler named in the generated build scripts (default $V32CXX_ASSEMBLER, else assemble; v32as with --compiler=v32cc)\n"
                      "  --assembler-style=stock|v32as   flag dialect (guessed from a name starting with v32as)\n"
-                     "  --compiler=CMD       C compiler named in the generated Make.sh/Make.bat (default $V32CXX_COMPILER, else compile);\n"
+                     "  --compiler=CMD       C compiler named in the generated build scripts (default $V32CXX_COMPILER, else compile);\n"
                      "                       v32cc gets -S --target-compat=v32cxx, and with -g also -g (and v32as -g): v32sim then debugs by the C++ lines\n"
                      "  --compiler-style=stock|v32cc    flag dialect (guessed from a name starting with v32cc)\n"
-                     "  --compiler-opt=OPT   one more option for the C compiler in Make.sh/Make.bat (repeatable; e.g. -O1 for v32cc's v32opt hints)\n"
-                     "  --assembler-opt=OPT  one more option for the assembler in Make.sh/Make.bat (repeatable)\n"
+                     "  --compiler-opt=OPT   one more option for the C compiler in the build scripts (repeatable; e.g. -O1 for v32cc's v32opt hints)\n"
+                     "  --assembler-opt=OPT  one more option for the assembler in the build scripts (repeatable)\n"
                      "  --rename old=new     give a function/variable another name program-wide (SDK name clashes)\n"
                      "  --yield-points[=N]   insert `if (COUNTER() > N) YIELD();` at function entry, loop bodies and labels\n"
                      "                       (default N 100000; --yield-func=NAME, --yield-counter=NAME, source names; skip with __attribute__((no_yield)))\n"
@@ -196,6 +197,15 @@ static void print_usage(const char *prog_name) {
     fprintf(stderr,  "  --xml-preserve-paths\n"
                      "                keep #texture/#sound paths in the XML as written,\n"
                      "                and write the XML beside the source file\n"
+                     "  --build-scripts[=sh,bat,make]\n"
+                     "                which build scripts to write beside the XML: Make.sh,\n"
+                     "                Make.bat and/or a GNU Makefile (default sh,bat). Textures\n"
+                     "                and sounds that are not .png/.wav are converted with\n"
+                     "                MEDIAtoVIRCON\n"
+                     "  --build-script-dir=DIR\n"
+                     "                write the build scripts into DIR\n"
+                     "  -MD, -MF FILE write a make dependency file (default: the output with\n"
+                     "                .d) listing the sources and every file they include\n"
                      "  --no-build-scripts\n"
                      "                don't write Make.sh / Make.bat (generated beside\n"
                      "                the source, or in its parent when the source is in\n"
@@ -515,6 +525,9 @@ int  main (int  argc, char **argv)
     int         verbosity          = 0;
     int         emit_xml           = 1;
     int         xml_preserve_paths = 0;
+    int         script_formats = V32_SCRIPT_SH | V32_SCRIPT_BAT;
+    const char *script_dir_option = NULL, *dep_filename = NULL;
+    int         want_deps = 0;
     int         emit_scripts       = 1;
     const char *cli_title_opt      = NULL;
     int         is_bios            = 0;
@@ -525,10 +538,14 @@ int  main (int  argc, char **argv)
 
     static struct option long_options[] = {
         { "version", no_argument,       0, 'V' },
+        { "help",    no_argument,       0, 0x1f0 },
         { "no-xml",  no_argument,       0, 'x' },
         { "xml-preserve-paths", no_argument, 0, 'P' },
         { "no-build-scripts", no_argument, 0, 'K' },
         { "title-opt", required_argument, 0, 'O' },
+        { "titleopt", required_argument, 0, 'O' },     /* the hint's spelling, and v32lua's */
+        { "build-scripts", optional_argument, 0, 0x114 },
+        { "build-script-dir", required_argument, 0, 0x115 },
         { "no-diff-opt-title", no_argument, 0, 'Q' },
         { "include", required_argument, 0, 'I' },
         { "target",  required_argument, 0, 'T' },
@@ -558,6 +575,24 @@ int  main (int  argc, char **argv)
         { "gc-threshold", required_argument, 0, 0x111 },
         { 0,         0,                 0, 0   }
     };
+
+    /* -MD and -MF FILE (compiler spellings getopt cannot read) are taken out first */
+    {
+        int n = 1;
+        for (int i = 1; i < argc; i++) {
+            if (strcmp(argv[i], "--") == 0) { while (i < argc) argv[n++] = argv[i++]; break; }
+            if (strcmp(argv[i], "-MD") == 0) { want_deps = 1; continue; }
+            if (strcmp(argv[i], "-MF") == 0) {
+                if (i + 1 >= argc) { fprintf(stderr, "---- error: -MF needs a file name ----\n"); return 1; }
+                dep_filename = argv[++i];
+                want_deps = 1;
+                continue;
+            }
+            argv[n++] = argv[i];
+        }
+        argc = n;
+        argv[argc] = NULL;
+    }
 
     /* getopt_long permutes argv; keep the original order for the build
      * scripts, which repeat the user's own options. */
@@ -613,6 +648,20 @@ int  main (int  argc, char **argv)
                 break;
             case 'K':
                 emit_scripts = 0;
+                break;
+            case 0x114: {
+                int sh, bat, make;
+                const char *bad = v32b_formats(optarg != NULL ? optarg : "sh,bat", &sh, &bat, &make);
+                if (bad != NULL) {
+                    fprintf(stderr, "---- error: unknown build script format '%s' (use sh, bat and/or make) ----\n", bad);
+                    return 1;
+                }
+                script_formats = (sh ? V32_SCRIPT_SH : 0) | (bat ? V32_SCRIPT_BAT : 0) | (make ? V32_SCRIPT_MAKE : 0);
+                emit_scripts = 1;
+                break;
+            }
+            case 0x115:
+                script_dir_option = optarg;
                 break;
             case 'O':
                 cli_title_opt = optarg;
@@ -756,6 +805,9 @@ int  main (int  argc, char **argv)
                 break;
             case 'V':
                 print_version(argv[0]);
+                return 0;
+            case 0x1f0:
+                print_usage(argv[0]);
                 return 0;
             default:
                 print_usage(argv[0]);
@@ -1119,6 +1171,10 @@ int  main (int  argc, char **argv)
                             /* the tool options live on the compile and assemble lines, not this one */
                             if (strcmp(a, "--compiler-opt") == 0 || strcmp(a, "--assembler-opt") == 0) { i++; continue; }
                             if (strncmp(a, "--compiler-opt=", 15) == 0 || strncmp(a, "--assembler-opt=", 16) == 0) continue;
+                            /* how the scripts are written is not repeated: the script runs v32c++ without them */
+                            if (strcmp(a, "--build-script-dir") == 0) { i++; continue; }
+                            if (strncmp(a, "--build-script-dir=", 19) == 0 || strcmp(a, "--build-scripts") == 0 ||
+                                strncmp(a, "--build-scripts=", 16) == 0) continue;
                             if (strcmp(a, "-o") == 0) { i++; continue; }
                             if (strncmp(a, "-o", 2) == 0) continue;
                             if (strcmp(a, "-x") == 0 || strcmp(a, "--no-xml") == 0 ||
@@ -1153,17 +1209,36 @@ int  main (int  argc, char **argv)
                             sargs[n] = a; spath[n++] = 0;
                         }
                         char *prog = invoked_name(orig_argv[0]);
+                        const char **sinputs = calloc((size_t)(nfiles + nlibs) + 1, sizeof *sinputs);
+                        for (int i = 0; i < nfiles; i++) sinputs[i] = inputs[i];
+                        for (int i = 0; i < nlibs; i++) sinputs[nfiles + i] = libs[i];
                         emit_build_scripts(prog, output_filename, g_current_filename, is_bios,
-                                           xml_preserve_paths, sargs, spath, n);
+                                           xml_preserve_paths, sargs, spath, n, sinputs, nfiles + nlibs,
+                                           script_dir_option, script_formats);
+                        free(sinputs);
                         free(prog);
                         free(sargs);
                         free(spath);
                         if (verbosity >= 1) {
-                            char *dir = build_script_dir(output_filename, g_current_filename);
-                            printf("wrote build scripts (Make.sh, Make.bat) to %s\n", dir);
+                            char *dir = script_dir_option != NULL ? strdup(script_dir_option)
+                                      : build_script_dir(output_filename, g_current_filename);
+                            printf("wrote build scripts (%s%s%s) to %s\n",
+                                   (script_formats & V32_SCRIPT_SH) ? "Make.sh" : "",
+                                   (script_formats & V32_SCRIPT_BAT) ? ((script_formats & V32_SCRIPT_SH) ? ", Make.bat" : "Make.bat") : "",
+                                   (script_formats & V32_SCRIPT_MAKE) ? ((script_formats & 3) ? ", Makefile" : "Makefile") : "", dir);
                             free(dir);
                         }
                     }
+                }
+                /* -MD / -MF: every file this run read, for make */
+                if (want_deps) {
+                    char *def = dep_filename == NULL ? replace_extension(output_filename, ".d") : NULL;
+                    if (prescan_write_deps(def != NULL ? def : dep_filename, output_filename,
+                                           inputs, nfiles, libs, nlibs) != 0) {
+                        perror(def != NULL ? def : dep_filename);
+                        rc = 1;
+                    }
+                    free(def);
                 }
                 /* -g: <output>.c.debug (APPENDED, not extension-swapped
                  * -- Matthew's own spec names "filename.c.debug"

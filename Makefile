@@ -355,16 +355,16 @@ test: all | $(OUT_DIR)
 	cd out/146 && ../../$(BIN) -vvv -I src -DFOO=1 -o obj/game.c src/game.cpp 1> ../146sample.txt 2>&1
 	test -x out/146/Make.sh && test -f out/146/Make.bat && test ! -e out/146/src/Make.sh
 	bash -n out/146/Make.sh
-	grep -q 'v32c++ -I src -DFOO=1 --no-build-scripts -o obj/game.c src/game.cpp' out/146/Make.sh
-	grep -q 'png2vircon src/textures/extra/ship.png -o obj/extra/ship.vtex' out/146/Make.sh
-	grep -q 'packrom obj/gameOpt.xml -o bin/gameOpt.v32' out/146/Make.sh
+	grep -q '"$$V32CXX" -I src -DFOO=1 --no-build-scripts -o obj/game.c src/game.cpp' out/146/Make.sh
+	grep -q '"$$TEXCONV" src/textures/extra/ship.png -o obj/extra/ship.vtex' out/146/Make.sh
+	grep -q '"$$PACKROM" obj/gameOpt.xml -o bin/gameOpt.v32' out/146/Make.sh
 	grep -q 'command -v "$$V32OPT"' out/146/Make.sh
 	grep -q 'V32OPT_FLAGS="$${V32OPT_FLAGS:--O3}"' out/146/Make.sh
 	grep -q '"$$V32OPT" $$V32OPT_FLAGS obj/game.asm -o obj/gameOpt.asm' out/146/Make.sh
 	grep -q 'rm -f bin/gameOpt.v32' out/146/Make.sh
-	grep -q 'where "%V32OPT%"' out/146/Make.bat
+	grep -q 'call :have_tool "%V32OPT%"' out/146/Make.bat
 	grep -q 'if exist bin\\gameOpt.v32 del bin\\gameOpt.v32' out/146/Make.bat
-	grep -q 'png2vircon src\\textures\\extra\\ship.png -o obj\\extra\\ship.vtex' out/146/Make.bat
+	grep -q '"%TEXCONV%" src\\textures\\extra\\ship.png -o obj\\extra\\ship.vtex' out/146/Make.bat
 	rm -rf out/147 && mkdir -p out/147
 	cp tests/143sample.cpp out/147/game.cpp
 	echo "my own script" > out/147/Make.sh
@@ -385,9 +385,9 @@ test: all | $(OUT_DIR)
 	grep -q '<texture path="src/textures/extra/ship.vtex" />' out/149/game.xml
 	grep -q '<binary path="obj/gameOpt.vbin" />' out/149/gameOpt.xml
 	test ! -e out/149/src/game.xml && test ! -e out/149/obj/game.xml
-	grep -q '^need_tool v32c$$' out/149/Make.sh && grep -q '^v32c --xml-preserve-paths --no-build-scripts' out/149/Make.sh
-	grep -q 'png2vircon src/textures/extra/ship.png -o src/textures/extra/ship.vtex' out/149/Make.sh
-	grep -q 'packrom game.xml -o bin/game.v32' out/149/Make.sh
+	grep -q '^V32CXX="$${V32CXX:-v32c}"$$' out/149/Make.sh && grep -q '^"$$V32CXX" --xml-preserve-paths --no-build-scripts' out/149/Make.sh
+	grep -q '"$$TEXCONV" src/textures/extra/ship.png -o src/textures/extra/ship.vtex' out/149/Make.sh
+	grep -q '"$$PACKROM" game.xml -o bin/game.v32' out/149/Make.sh
 	$(TBIN)  -vvv -I libc -o out/150program.c tests/150sample.c 1> out/150sample.txt 2>&1
 	head -n 1 out/150program.c | grep -q '^#include "math.h"$$'
 	! grep -q '^int abs(' out/150program.c
@@ -1023,7 +1023,7 @@ test: all | $(OUT_DIR)
 	sh tests/debug_flow.sh $(BIN)
 	sh tests/exe_relative.sh $(BIN)
 	sh tests/outdirs.sh $(BIN)
-	@test ! -e tests/Make.sh && test ! -e tests/Make.bat || { echo 'a test wrote Make.sh/Make.bat into tests/ (missing --no-build-scripts)'; exit 1; }
+	@test ! -e tests/Make.sh && test ! -e tests/Make.bat && test ! -e tests/Makefile || { echo 'a test wrote a build script into tests/ (missing --no-build-scripts)'; exit 1; }
 
 # realcheck: `make test`, then push every generated program through the
 # REAL Vircon32 compiler/assembler/packer and boot every self-checking

@@ -50,9 +50,10 @@
  *    name, the first keeps it and each later one keeps just enough of
  *    its directories to be unique: `textures/ship.png` followed by
  *    `textures/extra/ship.png` gives `ship.vtex` and `extra/ship.vtex`
- *    (the latter expected in <xml dir>/extra/). Only two assets whose
- *    whole paths collapse to the same name (differing just by
- *    extension, say) still draw a warning.
+ *    (the latter expected in <xml dir>/extra/). Two assets that
+ *    directories cannot tell apart (differing just by extension in
+ *    one folder, say) get a suffix, ship.vtex and ship_2.vtex, and
+ *    a warning.
  *
  *  - `preserve_paths` = 1 (--xml-preserve-paths): each #texture/#sound
  *    path is kept exactly as written in the hint, the XML goes in the

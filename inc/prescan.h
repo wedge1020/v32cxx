@@ -108,4 +108,10 @@ void prescan_set_sdk_dirs(char *const *dirs, int count);
 /* 1 when `filename` names a C source file (.c). */
 int prescan_is_c_source(const char *filename);
 
+/* -MD / -MF: writes FILE, a make rule saying `target` depends on the sources, the libraries and every file this
+ * run's pre-scan opened (with an empty rule for each include, so that a deleted header does not stop make).
+ * 0, or -1 with errno set. */
+int prescan_write_deps(const char *file, const char *target, const char *const *inputs, int ninputs,
+                       const char *const *libs, int nlibs);
+
 #endif /* PRESCAN_H */

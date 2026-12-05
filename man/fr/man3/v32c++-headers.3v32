@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++\-HEADERS 3v32 "4 décembre 2026" "v32c++ 20261204-dev" "Bibliothèque v32c++"
+.TH V32C++\-HEADERS 3v32 "5 décembre 2026" "v32c++ 20261205-dev" "Bibliothèque v32c++"
 .SH NOM
 v32c++\-headers \- les en-têtes C++ et la bibliothèque C qui accompagnent v32c++
 .SH SYNOPSIS

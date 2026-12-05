@@ -36,7 +36,8 @@ compound literals (file scope too); `_Static_assert`; function-typed parameters;
 `__attribute__((rom))` const arrays (data in the cartridge image); `--rename old=new` for SDK name clashes;
 `--yield-points[=N]` (cooperative yield checks; `__attribute__((no_yield))` opts a function out);
 `--warn-error[=kind,...]` / `--list-warnings`;
-`--assembler=CMD` (or `$V32CXX_ASSEMBLER`) names the assembler in the generated Make.sh/Make.bat.
+`--build-scripts=sh,bat,make` (default `sh,bat`; `make` adds a GNU Makefile), `--build-script-dir=DIR`, `-MD`/`-MF FILE`;
+`--assembler=CMD` (or `$V32CXX_ASSEMBLER`) names the assembler in the generated build scripts.
 
 **Do not use** (clear error or unsupported): templates, exceptions, RTTI
 (`dynamic_cast` warns only), multiple inheritance, lambdas,

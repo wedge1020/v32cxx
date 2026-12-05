@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "4 de diciembre de 2026" "v32c++ 20261204-dev" "Comandos de usuario"
+.TH V32C++ 1 "5 de diciembre de 2026" "v32c++ 20261205-dev" "Comandos de usuario"
 .SH NOMBRE
 v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .SH SINOPSIS
@@ -17,6 +17,11 @@ v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .RB [ \-x ]
 .RB [ \-\-xml\-preserve\-paths ]
 .RB [ \-\-no\-build\-scripts ]
+.RB [ \-\-build\-scripts [=\fIsh,bat,make\fR]]
+.RB [ \-\-build\-script\-dir=\fIdir\fR]
+.RB [ \-MD ]
+.RB [ \-MF
+.IR file ]
 .RB [ \-\-title\-opt=\c
 .IR texto ]
 .RB [ \-\-no\-diff\-opt\-title ]
@@ -327,6 +332,25 @@ y
 más abajo). También se omiten con
 .BR \-x .
 .TP
+.BR \-\-build\-scripts [=\fIsh,bat,make\fR]
+Qué scripts de construcción escribir:
+.BR Make.sh ,
+.BR Make.bat
+y un
+.B Makefile
+de GNU. Por defecto,
+.BR sh,bat .
+.TP
+.BI \-\-build\-script\-dir " dir"
+Escribe los scripts de construcción en este directorio.
+.TP
+.B \-MD
+Escribe un fichero de dependencias para make, con el nombre de la salida y
+.IR .d .
+.TP
+.BI \-MF " file"
+Escribe el fichero de dependencias de make en este fichero.
+.TP
 .BI \-\-title\-opt= texto
 Título del cartucho optimizado (el título de
 .B <rom>
@@ -428,13 +452,13 @@ Inserta \fBif (get_cycle_counter() > N) yield();\fR en cada entrada de función,
 Da el nombre \fInuevo\fR a toda función, variable y parámetro llamado \fIviejo\fR, en todo el programa (los miembros de struct no cambian). Repetible. Pensado para nombres que chocan con el SDK de Vircon32: un programa C que define una función que también define \fBmisc.h\fR (añadida por \fBnew\fR y \fB\-\-alloc\fR) o \fBvideo.h\fR (añadida por \fB\-\-alloc\fR) es un error que nombra la cabecera, y esta es la salida.
 .TP
 .BR \-\-assembler =\fICMD\fR
-Ensamblador que nombran Make.sh y Make.bat. Por defecto: la variable de entorno \fBV32CXX_ASSEMBLER\fR, luego el valor de config.h en compilación, luego \fBassemble\fR. Un nombre que empiece por \fBv32as\fR se ejecuta como \fBv32as \-B \-c\fR (\fB\-B \-b\fR para una BIOS); \fB\-\-assembler\-style\fR=\fBstock\fR|\fBv32as\fR cambia esa suposición.
+Ensamblador que nombran los scripts de construcción. Por defecto: la variable de entorno \fBV32CXX_ASSEMBLER\fR, luego el valor de config.h en compilación, luego \fBassemble\fR. Un nombre que empiece por \fBv32as\fR se ejecuta como \fBv32as \-B \-c\fR (\fB\-B \-b\fR para una BIOS); \fB\-\-assembler\-style\fR=\fBstock\fR|\fBv32as\fR cambia esa suposición.
 .TP
 .BR \-\-compiler =\fICMD\fR
-Compilador de C que nombran Make.sh y Make.bat. Por defecto: la variable de entorno \fBV32CXX_COMPILER\fR, luego \fBcompile\fR. Un nombre que empiece por \fBv32cc\fR se ejecuta como \fBv32cc \-S \-\-target\-compat=v32cxx\fR, y con \fB\-g\fR también \fB\-g\fR (el ensamblador recibe \fB\-g\fR también, y \fB\-\-line\-markers\fR queda implícito, de modo que \fBv32sim\fR depura por las líneas de C++); \fB\-\-compiler\-style\fR=\fBstock\fR|\fBv32cc\fR cambia esa suposición.
+Compilador de C que nombran los scripts de construcción. Por defecto: la variable de entorno \fBV32CXX_COMPILER\fR, luego \fBcompile\fR. Un nombre que empiece por \fBv32cc\fR se ejecuta como \fBv32cc \-S \-\-target\-compat=v32cxx\fR, y con \fB\-g\fR también \fB\-g\fR (el ensamblador recibe \fB\-g\fR también, y \fB\-\-line\-markers\fR queda implícito, de modo que \fBv32sim\fR depura por las líneas de C++); \fB\-\-compiler\-style\fR=\fBstock\fR|\fBv32cc\fR cambia esa suposición.
 .TP
 .BR \-\-compiler\-opt =\fIOPC\fR ", " \-\-assembler\-opt =\fIOPC\fR
-Una opción más para el compilador de C (o el ensamblador) en los Make.sh y Make.bat generados, tras las que le da v32c++; repetible, en orden, cada una un solo argumento. Las del ensamblador van en sus dos líneas (la compilación normal y la optimizada). Ejemplo: \fB\-\-compiler=v32cc \-\-compiler\-opt=\-O1\fR hace que v32cc escriba las pistas que lee v32opt.
+Una opción más para el compilador de C (o el ensamblador) en los scripts de construcción generados, tras las que le da v32c++; repetible, en orden, cada una un solo argumento. Las del ensamblador van en sus dos líneas (la compilación normal y la optimizada). Ejemplo: \fB\-\-compiler=v32cc \-\-compiler\-opt=\-O1\fR hace que v32cc escriba las pistas que lee v32opt.
 .TP
 .B \-\-reject\-bit\-fields
 Trata un miembro de campo de bits
@@ -1561,8 +1585,8 @@ y ese padre tiene (o, según
 recibe) un directorio
 .IR obj ;
 todas sus rutas son relativas a ese directorio. Cada script comprueba antes que
-las herramientas que usa están en el PATH y se detiene con «X is needed to build»
-si falta alguna. Si
+las herramientas que usa están en el PATH y se detiene con
+«ERROR: X is needed to build, but was not found in PATH» si falta alguna. Si
 .B v32opt
 está disponible cuando se ejecuta el script, también se hace la versión optimizada
 .RB ( v32opt
@@ -1579,6 +1603,43 @@ que
 no haya escrito nunca se sobrescribe (se muestra un aviso).
 .B \-\-no\-build\-scripts
 lo desactiva todo.
+.SS "Makefile, otros formatos multimedia y mensajes"
+.PP
+Lo siguiente funciona igual en los scripts de construcción de v32as, v32cc, v32c++ y v32lua.
+.IP \(bu 2
+\fBQué scripts.\fR \fB\-\-build\-scripts=sh,bat,make\fR admite cualquiera de los tres. Por defecto se escriben \fBsh,bat\fR junto con el XML. \fB\-\-build\-script\-dir=DIR\fR (o \fB\-\-build\-script\-dir DIR\fR) los pone en otro sitio. Se acepta \fB\-\-titleopt\fR además de \fB\-\-title\-opt\fR. \fB\-MD\fR / \fB\-MF FICHERO\fR escriben un fichero de dependencias para make. El compilador y el ensamblador quedan escritos en los scripts por su nombre (\fB\-\-compiler\fR, \fB\-\-assembler\fR).
+.IP \(bu 2
+\fBEl Makefile\fR (GNU make) tiene los pasos de \fBMake.sh\fR: \fBmake\fR construye, \fBmake clean\fR borra lo construido. Reconstruye lo que cambió, siguiendo los fuentes, las cabeceras y las bibliotecas. Un \fBMakefile\fR sin la marca \fBGenerated by v32c++\fR nunca se reemplaza.
+.IP \(bu 2
+\fBVariables\fR, en el entorno de \fBMake.sh\fR / \fBMake.bat\fR o en la línea de \fBmake\fR: \fBV32CXX\fR, \fBPACKROM\fR, \fBPNG2VIRCON\fR, \fBWAV2VIRCON\fR, \fBMEDIACONV\fR y \fBV32OPT\fR nombran programas; \fBV32OPT_FLAGS\fR sustituye a \fB\-O3\fR; \fBNO_OPT=1\fR omite la construcción optimizada.
+.IP \(bu 2
+\fBTexturas y sonidos.\fR Los \fB.png\fR y \fB.wav\fR los convierten \fBpng2vircon\fR y \fBwav2vircon\fR de las DevTools; MEDIAtoVIRCON los sustituye cuando no se encuentra el conversor oficial, o siempre con \fBFORCE_MEDIACONV=1\fR. Otros formatos (\fB.jpg\fR, \fB.gif\fR, \fB.bmp\fR, \fB.tga\fR, \fB.webp\fR, ... para texturas; \fB.mp3\fR, \fB.ogg\fR, \fB.flac\fR, \fB.opus\fR, ... para sonidos) los convierte \fBMEDIAtoVIRCON\fR, que solo necesita un proyecto que declare uno de esos ficheros. En una construcción de BIOS los sonidos que convierte reciben \fB\-\-bios\fR (el límite de sonido de la BIOS). Un \fB.vtex\fR o \fB.vsnd\fR no necesita conversión.
+.IP \(bu 2
+\fBNombres iguales.\fR Dos ficheros que darían el mismo fichero convertido (\fBa.png\fR y \fBa.jpg\fR en una carpeta) se escriben como \fBa.vtex\fR y \fBa_2.vtex\fR.
+.IP \(bu 2
+\fBUn paso optimizado que falla\fR es una advertencia, y el cartucho normal se construye igualmente (\fBmake\fR también sigue). Se borra el \fBbin/NOMBREOpt.v32\fR anterior.
+.PP
+Los mensajes:
+.PP
+.nf
+.RS
+note: v32opt not used \-\- skipping the optimized (Opt) build
+warning: v32opt failed \-\- skipping the optimized (Opt) build
+warning: the optimized code did not assemble \-\- skipping the optimized (Opt) build
+warning: the optimized cartridge was not packed
+ERROR: NAME is needed to build, but was not found in PATH
+ERROR: NAME is needed to convert media other than PNG and WAV, but was not found in PATH
+.RE
+.fi
+.PP
+.nf
+.RS
+v32c++ ... \-\-build\-scripts=sh,bat,make ...
+make
+make NO_OPT=1
+MEDIACONV=/opt/v32/MEDIAtoVIRCON ./Make.sh
+.RE
+.fi
 .SH MODO BIOS
 .B \-b
 (véase OPCIONES, más arriba) transpila una
