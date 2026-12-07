@@ -1,3 +1,4 @@
+<!-- {% raw %} -->
 # v32c++ changes
 
 ## 20261205-dev
@@ -480,3 +481,5 @@ assembled, 0 failed, 172 cartridges all passing in v32sim, the `--alloc=arena` /
   All 47 self-checking samples pass in v32sim.
 - `make version VERSION=...` now also rewrites `inc/v32cxx.h`. Version `20261105-dev`.
 - Audio demos: `tempest_32k` already converts its m4a at build time; no other demo has a compressed source.
+
+<!-- {% endraw %} -->

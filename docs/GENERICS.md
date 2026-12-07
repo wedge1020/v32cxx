@@ -1,3 +1,4 @@
+<!-- {% raw %} -->
 # Transpiler-level generics: `std::array<T, N>` and `std::vector<T>`
 
 [Spanish version / en español](GENERICS.es.md) | [French version / en français](GENERICS.fr.md) <!-- langlinks -->
@@ -212,3 +213,5 @@ loops.
 - `auto` is for local variables with an `= expression` initializer, and
   for the range-based `for`. It is not supported for globals, members,
   parameters or return types.
+
+<!-- {% endraw %} -->

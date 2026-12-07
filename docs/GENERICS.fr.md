@@ -1,3 +1,4 @@
+<!-- {% raw %} -->
 # Génériques au niveau du transpileur : `std::array<T, N>` et `std::vector<T>`
 
 [Version anglaise / in English](GENERICS.md) | [Version espagnole / en español](GENERICS.es.md) <!-- langlinks -->
@@ -216,3 +217,5 @@ boucles à indice.
 - `auto` sert aux variables locales avec un initialiseur `= expression`, et au
   `for` sur intervalle. Il n'est pas pris en charge pour les globales, les
   membres, les paramètres ni les types de retour.
+
+<!-- {% endraw %} -->

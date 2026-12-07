@@ -1,3 +1,4 @@
+<!-- {% raw %} -->
 # Genéricos a nivel del transpilador: `std::array<T, N>` y `std::vector<T>`
 
 [Versión en inglés / in English](GENERICS.md) | [Versión en francés / en français](GENERICS.fr.md) <!-- langlinks -->
@@ -209,3 +210,5 @@ en rango; los bucles que borran bombas por el camino son bucles con índice.
 - `auto` es para variables locales con un inicializador `= expresión`, y para el
   `for` basado en rango. No está soportado para globales, miembros, parámetros ni
   tipos de retorno.
+
+<!-- {% endraw %} -->

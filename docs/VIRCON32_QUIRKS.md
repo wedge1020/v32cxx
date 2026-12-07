@@ -1,3 +1,4 @@
+<!-- {% raw %} -->
 # Vircon32-specific output quirks
 
 [Spanish version / en español](VIRCON32_QUIRKS.es.md) | [French version / en français](VIRCON32_QUIRKS.fr.md) <!-- langlinks -->
@@ -1222,3 +1223,5 @@ phase could be dropped.
   constructor, etc.) -- those are tracked in `docs/DESIGN_NOTES.md`
   and aren't specific to Vircon32 vs. standard C; they're missing
   regardless of which C dialect this project targets.
+
+<!-- {% endraw %} -->

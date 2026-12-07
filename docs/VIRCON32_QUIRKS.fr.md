@@ -1,3 +1,4 @@
+<!-- {% raw %} -->
 # Particularités de la sortie propres à Vircon32
 
 [Version anglaise / in English](VIRCON32_QUIRKS.md) | [Version espagnole / en español](VIRCON32_QUIRKS.es.md) <!-- langlinks -->
@@ -1154,3 +1155,5 @@ vrai émulateur. Une correction en amont tiendrait en trois lignes dans `EscapeC
   constructeur, etc.) — celles-ci sont suivies dans `docs/DESIGN_NOTES.md` et ne sont pas
   propres à Vircon32 par rapport au C standard ; elles manquent quel que soit le dialecte C
   visé par ce projet.
+
+<!-- {% endraw %} -->
