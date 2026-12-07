@@ -57,6 +57,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Windows cannot check out a file whose name holds ":" (git fails with
+      # "invalid path"): the alias pages are v32__<name>, never v32::<name>.
+      - name: Check File Names (no ":" - Windows cannot check them out)
+        shell: bash
+        run: |
+          BAD=$(git ls-files | grep ':' || true)
+          if [ -n "$BAD" ]; then
+            echo "$BAD" | head -20
+            echo "::error::file names with ':' cannot be checked out on Windows (name alias pages v32__<name>)"
+            exit 1
+          fi
+
       - name: Parse and Check Version
         id: parse
         shell: bash
