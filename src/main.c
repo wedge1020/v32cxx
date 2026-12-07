@@ -5,10 +5,10 @@
 #include <getopt.h>
 #include <unistd.h> /* access() */
 #ifdef _WIN32
-#include <windows.h>
-/* windows.h #defines DELETE and CONST, which are token names in parser.h */
-#undef DELETE
-#undef CONST
+/* Not <windows.h>: it #defines DELETE, CONST, THIS and many more names that
+ * are tokens in parser.h (so each build failed on the next one). The one
+ * call made here is declared by hand; kernel32 is always linked. */
+__declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(void *, char *, unsigned long);
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <stdint.h>

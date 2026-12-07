@@ -193,6 +193,22 @@ jobs:
           path: tools/vircon32/bin
           key: vircon32-toolchain-${{ hashFiles('tools/vircon32/build-tools.sh', 'c_api/string.h') }}
 
+      # build-tools.sh and check.sh take the oracle tools and the self-check
+      # runner from a v32sim checkout. It goes inside the workspace (the
+      # checkout action allows nothing outside it); V32SIM_HOME says where.
+      - name: Check Out v32sim
+        uses: actions/checkout@v4
+        with:
+          repository: wedge1020/v32sim
+          path: v32sim-checkout
+
+      - name: Build v32sim
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreadline-dev python3
+          make -C v32sim-checkout HAVE_GEN_TOOLS=no
+          echo "V32SIM_HOME=$GITHUB_WORKSPACE/v32sim-checkout" >> "$GITHUB_ENV"
+
       - name: Build the Vircon32 Toolchain
         if: steps.toolchain-cache.outputs.cache-hit != 'true'
         run: sh tools/vircon32/build-tools.sh
