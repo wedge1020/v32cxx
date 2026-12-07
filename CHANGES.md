@@ -3,6 +3,9 @@
 
 ## 20261205-dev
 
+- **Fix: a `const` pointer is printed `T * const`, not `const T *`** (`src/codegen.c`). `std::vector<T *>::push_back(const T_elem &)` became `const struct Node * *`, a pointer to a pointer to *const* Node, so the call with a `struct Node **` failed with `-Wincompatible-pointer-types`: a warning in gcc 13, an error from gcc 14 (the `make test` run of `182sample --alloc=gc` on the release runner). It is now `struct Node * const *`. The Vircon32 target gets no `const` there. `tests/std_run.sh` compiles with `-Werror=incompatible-pointer-types` and `-Werror=implicit-function-declaration` now, so an older gcc catches the same thing.
+- **Release workflow:** the macOS x86_64 build (cross-compiled on the Apple silicon runner, and slow to get one) is optional like OpenBSD and Haiku: a failure does not stop the release, and the release text says it is there when it built.
+
 - **Makefile: the first `make` learns the included files.** The run that writes the `Makefile` writes no dependency file, so the first `make` took the output as current and a changed include went unnoticed. The compile rule now touches a stamp (`NAME.d.made`), and `make` compiles again whenever something else wrote the output last (the generating run, `Make.sh`, a command typed by hand).
 - `--help` prints the usage and exits 0 (it printed "unrecognized option" first).
 - **`--build-scripts[=sh,bat,make]`** chooses the build scripts; `make` writes a GNU `Makefile` that rebuilds what

@@ -20,7 +20,7 @@ Pick the zip for your system: `v32c++-@VERSION@-<os>-<arch>.zip`.
 | System | Architectures |
 | --- | --- |
 | Windows | x86_64, arm64 |
-| macOS | x86_64 (Intel), arm64 (Apple silicon) |
+| macOS | arm64 (Apple silicon); x86_64 (Intel) when its (optional) build succeeded |
 | Linux | x86_64, arm64, armv7 and armv8 (Raspberry Pi) |
 | OpenBSD, Haiku | included when their (optional) builds succeeded |
 

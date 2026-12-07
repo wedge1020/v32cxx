@@ -317,6 +317,16 @@ static void print_type(FILE *out, const AstNode *type) {
              * THEN append their own marker after). Matches real C's
              * own conventional placement, and is what real Vircon32 C
              * itself expects too, being ordinary C in this respect. */
+            /* ... except over a POINTER: `T *const` (a const pointer, as std::vector<T *>'s
+             * `const T_elem &` becomes) is "T * const". Printed as a prefix it would read
+             * "const T *", a pointer to const T: a different type, and gcc 14 makes the
+             * mismatch an error. The Vircon32 compiler gets no const there (it is only a
+             * check, and its own input has no such spelling). */
+            if (type->a != NULL && type->a->kind == AST_POINTER_TYPE) {
+                print_type(out, type->a);
+                if (g_target == TARGET_STANDARD && !g_c_mode) fprintf(out, " const");
+                break;
+            }
             if (!(g_c_mode && g_target == TARGET_VIRCON32)) fprintf(out, "const ");
             print_type(out, type->a);
             break;

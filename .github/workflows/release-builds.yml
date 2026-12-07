@@ -305,9 +305,11 @@ jobs:
     needs: version
     runs-on: ${{ matrix.os-runner }}
 
-    # The OpenBSD and Haiku targets are a nice extra, not a requirement:
-    # if one of them fails, the job still counts as passed, so the release
-    # job below goes ahead with every package that did build.
+    # The OpenBSD, Haiku and macOS x86_64 targets are a nice extra, not a
+    # requirement: if one of them fails, the job still counts as passed, so
+    # the release job below goes ahead with every package that did build.
+    # (A job still waiting for a runner is not a failure: the release job
+    # waits for it. Cancel that one job to go on without it.)
     continue-on-error: ${{ matrix.optional == true }}
 
     defaults:
@@ -347,10 +349,12 @@ jobs:
             smoke: true
 
           # macOS Targets (macos-latest is an Apple Silicon runner; the
-          # x86_64 binary is cross-compiled there)
+          # x86_64 binary is cross-compiled there, and is optional: Intel
+          # macOS is being phased out, and the job can wait long for a runner)
           - os: macos
             arch: x86_64
             os-runner: macos-latest
+            optional: true
           - os: macos
             arch: arm64
             os-runner: macos-latest
@@ -611,19 +615,21 @@ jobs:
           pattern: ${{ env.PROJECT_HEADER }}-package-*
           merge-multiple: true
 
-      # The OpenBSD and Haiku packages are optional (their job may fail
-      # without failing the run); every other target must be here, or the
+      # The OpenBSD, Haiku and macOS x86_64 packages are optional (their job
+      # may fail without failing the run); every other target must be here, or the
       # release would silently go out missing a platform.
       - name: Check the Packages
         shell: bash
         run: |
           MISSING=0
-          for target in windows-x86_64 windows-arm64 macos-x86_64 macos-arm64 \
+          for target in windows-x86_64 windows-arm64 macos-arm64 \
                         linux-x86_64 linux-arm64 linux-armv7-rpi linux-armv8-rpi; do
             zip="artifacts/${{ env.PROJECT_NAME }}-${VERSION}-${target}.zip"
             [ -f "$zip" ] || { echo "::error::$zip is missing"; MISSING=1; }
           done
           [ "$MISSING" = 0 ]
+          [ -f "artifacts/${{ env.PROJECT_NAME }}-${VERSION}-macos-x86_64.zip" ] ||
+            echo "::warning::the optional macOS x86_64 package was not built: the release goes out without it"
           ls -l artifacts
 
       - name: Write the Checksums and the Release Text

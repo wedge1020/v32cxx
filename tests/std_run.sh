@@ -13,7 +13,7 @@ mkdir -p "$T" || exit 1
 rc=0
 SRC="tests/$NAME.cpp"; [ -f "$SRC" ] || SRC="tests/$NAME.c"
 "$V32" --no-build-scripts --target=standard "$@" -o "$T/p.c" "$SRC" >"$T/log" 2>&1 || { cat "$T/log"; rm -rf "$T"; exit 1; }
-if "$CC" -w -Dmain=real_main -c "$T/p.c" -o "$T/p.o" 2>"$T/cc" &&
+if "$CC" -w -Werror=incompatible-pointer-types -Werror=implicit-function-declaration -Dmain=real_main -c "$T/p.c" -o "$T/p.o" 2>"$T/cc" &&
    "$CC" tests/stddriver.c "$T/p.o" -o "$T/p.exe"; then
     if "$T/p.exe"; then echo "ok   std_run $NAME $*"; else echo "FAIL std_run $NAME"; rc=1; fi
 else
