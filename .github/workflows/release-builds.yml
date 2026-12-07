@@ -438,20 +438,9 @@ jobs:
             sudo apt-get update && sudo apt-get install -y gcc-arm-linux-gnueabihf
           fi
 
-      # The transpiler looks for its headers where they are installed, a
-      # path compiled in from inc/config.h. The packages are meant to be
-      # unpacked into <Program Files>/Vircon32/v32tools, so a Windows build
-      # gets that location (the Unix default already matches the package's
-      # /usr/local/Vircon32/v32tools). The editing happens in this
-      # checkout only.
-      - name: Set the Windows Install Locations
-        if: matrix.os == 'windows'
-        run: |
-          sed -i \
-            -e 's|"/usr/local/Vircon32/v32tools/include/v32c++"|"C:/Program Files/Vircon32/v32tools/include/v32c++"|' \
-            -e 's|"/usr/local/Vircon32/DevTools/include"|"C:/Program Files/Vircon32/DevTools/include"|' \
-            inc/config.h
-          grep -n 'Program Files' inc/config.h
+      # (inc/config.h already defaults to C:/Program Files/Vircon32/v32tools
+      # for a Windows build, so nothing needs editing here: a sed over those
+      # paths in an MSYS2 shell had its arguments rewritten as Windows paths.)
 
       # --- BUILD EXECUTABLES & STRIP SYMBOLS ---
       # (The Makefile links bin/v32c++; on Windows the compiler adds .exe.)

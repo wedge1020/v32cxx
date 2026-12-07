@@ -6,6 +6,9 @@
 #include <unistd.h> /* access() */
 #ifdef _WIN32
 #include <windows.h>
+/* windows.h #defines DELETE and CONST, which are token names in parser.h */
+#undef DELETE
+#undef CONST
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <stdint.h>
