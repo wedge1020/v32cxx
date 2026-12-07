@@ -1587,6 +1587,27 @@ static void print_expr(FILE *out, const AstNode *e) {
              * finalize_call (see AST_CAST's own doc comment in ast.h) --
              * confirmed valid Vircon32 syntax (Matthew tested
              * "(Node *) 0" directly against the real compiler). */
+            if (e->type != NULL && e->type->kind == AST_POINTER_TYPE &&
+                e->a != NULL && e->a->kind == AST_TERNARY) {
+                /* `c ? &derivedA : &derivedB` cast to the common base: each
+                 * arm is cast too. Two unrelated pointer types in one
+                 * conditional are an error to gcc 14, whatever the cast
+                 * outside says. */
+                fprintf(out, "((");
+                print_type(out, e->type);
+                fprintf(out, ")(");
+                print_expr(out, e->a->a);
+                fprintf(out, " ? ((");
+                print_type(out, e->type);
+                fprintf(out, ")");
+                print_expr(out, e->a->b);
+                fprintf(out, ") : ((");
+                print_type(out, e->type);
+                fprintf(out, ")");
+                print_expr(out, e->a->c);
+                fprintf(out, ")))");
+                break;
+            }
             fprintf(out, "((");
             print_type(out, e->type);
             fprintf(out, ")");
