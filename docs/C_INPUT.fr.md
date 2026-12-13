@@ -216,7 +216,7 @@ fichier du programme. Voir `libc/v32libc.h`.
 | Partie | Ce qu'elle apporte à un programme C |
 |---|---|
 | `v32libc.c` | la famille `printf`, `sscanf`, `malloc`/`free` avec un pointeur nul C, les fonctions de chaînes et de ctype qui manquent au SDK, `time`/`localtime`, `exit` (attend START, puis redémarre la cartouche), `strerror` |
-| `v32term.c` | Un écran de texte 80x24 de cellules 8x15 dessinées avec la police du BIOS, avec couleur, vidéo inverse et les blocs d'ombrage (caractères 17-20) ; lecture de la manette ; un clavier à l'écran |
+| `v32term.c` | Un écran de texte 80x24 de cellules 8x15 dessinées avec la police du BIOS, avec couleur, vidéo inverse et les blocs d'ombrage (caractères 17-20) ; lecture de la manette ; un clavier à l'écran ; un lecteur de clavier v32kbd de v32io (`v32term_kbd_*`) |
 | `v32curses.c` | curses sur cet écran : fenêtres, `move`/`addch`/`printw`/`mvwinch`, `getch`, rafraîchissement |
 | `v32file.c` | Fichiers sur la carte mémoire : `fopen`, `fread`, `fwrite`, `getc`, `putc`, `fclose`, `rewind`, `fseek`, `remove`, `rename`, `unlink`, `stat` |
 

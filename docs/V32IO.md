@@ -506,6 +506,27 @@ Behavior is the same, with these deliberate differences:
 
 ---
 
+## C programs: the v32term keyboard reader
+
+C programs built on v32c++'s own C library (`libc/v32term.h`, the text
+screen the rogue demo uses) read a v32kbd keyboard without the C++ headers:
+
+| Call | Does |
+| ---- | ---- |
+| `v32term_kbd_attach(port)` | listen on gamepad port 0 to 3, usually 1 (`-1` stops) |
+| `v32term_kbd_connected()` | is a gamepad connected on that port |
+| `v32term_kbd_getc()` | next key, or 0: characters 32 to 255 (shift, caps lock, Ctrl applied), `'\n'`, 8, 9, 27, 127, `V32KBD_UP`/`DOWN`/`LEFT`/`RIGHT`, `V32KBD_F(n)`, plus `V32KBD_SHIFTED` on a shifted arrow or F-key |
+| `v32term_kbd_pending()`, `v32term_kbd_flush()` | queued keys |
+| `v32term_kbd_down(code)` | is that key (a v32kbd code) held |
+
+The reader probes once a frame from `v32term_flush()`/`v32term_frame()`,
+queues up to 64 keys, and follows codepage prefixes, so the same rule as
+above holds: keep frames going. Once a keyboard is attached and connected,
+the default `v32term_key_source` takes typed keys and opens the on-screen
+keyboard only when a gamepad button is pressed, so curses-style programs get
+the keyboard with no other change. `demos/c/rogue` attaches port 1
+(`make KBD_PORT=2` picks another) and `make kbdcheck` plays it in v32sim.
+
 ## Examples
 
 `demos/cxx/v32io/` (see its [README](../demos/cxx/v32io/README.md)):

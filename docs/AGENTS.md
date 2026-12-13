@@ -85,6 +85,8 @@ members, 2-D array *parameters*, an object passed through `...`.
   An unknown type makes `T * b;` read as a multiplication: v32c++ warns.
 - An overloaded call on a raw C API result needs a typed local first.
 - `--target=standard` prints standard C instead (ternary kept, `int main`).
+- `--target=v32cc` (implied by `--compiler=v32cc`) is Vircon32 C for v32cc: no `__v32_sar`/`__v32_udiv`/sign-flip rewrites,
+  `(unsigned)` casts on unsigned `>>`, compares, `/`, `%` instead (`v32cc_native_ops` in src/lower.c, `g_v32cc_ops`).
 
 `docs/VIRCON32_QUIRKS.md` has the full list **and a table of what each Vircon32 C
 rule means for your source**. Read its first section before assuming a
@@ -159,6 +161,7 @@ The gc runtime (`push R0`..`mov {stk}, SP`, stack top 0x400000) and the arena ru
   `tools/vircon32/check.sh`, which compiles, assembles and packs every output with the REAL Vircon32 toolchain and runs the
   self-checking samples in v32sim. `make test` alone proves little (it only transpiles, and runs the standard-C builds). A change is done
   when `make realcheck` reports 0 failed and all cartridges passing, and `V32CXX_SDK_INCLUDE=<dir of the SDK headers> make test` passes too.
+  A change to `--target=v32cc` or to code it prints also needs `make realcheck-v32cc` (v32cc and v32as on PATH; 137program is skipped there).
 - The real toolchain lives in `tools/vircon32/bin` (never rebuild it casually). `tools/vircon32/build-tools.sh [ComputerSoftware]` builds it
   through v32sim's `tools/oracle/build.sh`, finding `../v32sim` (or `../v32sim.git`) and `../ComputerSoftware` (or `../ComputerSoftware.git`; with
   none it clones one beside the project at the verified commit), and writes `bin/BUILD-INFO` (ComputerSoftware path and git HEAD, v32sim path,

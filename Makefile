@@ -111,7 +111,7 @@ ifneq ($(PREFIX),/usr/local)
 INCPATH := $(PREFIX)/Vircon32/v32tools/include/v32c++
 endif
 
-.PHONY: all clean test realcheck install uninstall sysinstall sysuninstall version archive
+.PHONY: all clean test realcheck realcheck-v32cc install uninstall sysinstall sysuninstall version archive
 
 all: $(BIN_DIR)/v32c++ $(BINC)
 
@@ -504,7 +504,7 @@ test: all | $(OUT_DIR)
 	$(TBIN)  -vvv    -o out/166program.c tests/166sample.c 1> out/166sample.txt 2>&1
 	grep -q '__v32_frame_address' out/166program.c
 	$(TBIN)  -vvv    -o out/167program.c tests/167sample.c 1> out/167sample.txt 2>&1
-	grep -q '__v32_udiv' out/167program.c
+	if [ -n "$(V32CC_CHECK)" ]; then ! grep -q '__v32_udiv' out/167program.c; else grep -q '__v32_udiv' out/167program.c; fi
 	$(TBIN)  --no-unsigned-ops -o out/167off.c tests/167sample.c 1> out/167off.txt 2>&1
 	! grep -q '__v32_udiv' out/167off.c
 	$(TBIN)  -vvv    -o out/168program.c tests/168sample.c 1> out/168sample.txt 2>&1
@@ -1032,6 +1032,16 @@ test: all | $(OUT_DIR)
 realcheck: test
 	@test -f tools/vircon32/bin/BUILD-INFO || { echo 'realcheck: no toolchain in tools/vircon32/bin -- building it'; sh tools/vircon32/build-tools.sh; }
 	tools/vircon32/check.sh
+
+# realcheck-v32cc: the same, through v32cc instead of the stock compiler. Every test is transpiled with
+# --target=v32cc (the output v32cc wants: its `>>` is arithmetic, so signed shifts and unsigned operations are
+# written as casts instead of the stock compiler's emulations), then compiled by v32cc, assembled by v32as and
+# run in v32sim. Needs v32cc and v32as on PATH (or $$V32CC / $$V32AS). It leaves out/ holding the v32cc
+# outputs: run `make test` (or `make realcheck`) again afterwards for the stock ones.
+realcheck-v32cc: all
+	$(MAKE) test TBIN="$(TBIN) --target=v32cc" V32CC_CHECK=1
+	@test -f tools/vircon32/bin/BUILD-INFO || { echo 'realcheck-v32cc: no toolchain in tools/vircon32/bin -- building it'; sh tools/vircon32/build-tools.sh; }
+	V32_CHECK_COMPILER=v32cc tools/vircon32/check.sh
 
 # Show the version (from inc/v32cxx.h) and stamp it, with today's date,
 # into every manual page that belongs to v32c++: a .TH line whose fourth

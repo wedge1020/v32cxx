@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32TERM 3v32 "7 de diciembre de 2026" "v32c++ 20261207-release" "Biblioteca v32c++"
+.TH V32TERM 3v32 "13 de diciembre de 2026" "v32c++ 20261213-dev" "Biblioteca v32c++"
 .SH NOMBRE
 v32term \- una pantalla de texto de 80\(mu24, lectura del mando y teclado en pantalla
 .SH SINOPSIS
@@ -42,6 +42,14 @@ v32term \- una pantalla de texto de 80\(mu24, lectura del mando y teclado en pan
 .B "int  v32term_getkey( void );"
 .B "int  v32osk_getkey( void );"
 .BI "int  v32osk_getkey_titled( char *" title " );"
+.PP
+.BI "void v32term_kbd_attach( int " port " );"
+.B "int  v32term_kbd_port( void );"
+.B "int  v32term_kbd_connected( void );"
+.B "int  v32term_kbd_getc( void );"
+.B "int  v32term_kbd_pending( void );"
+.B "void v32term_kbd_flush( void );"
+.BI "int  v32term_kbd_down( int " code " );"
 .fi
 .SH DESCRIPCIÓN
 .SS La pantalla
@@ -169,7 +177,7 @@ Los programas leen teclas mediante
 .BR v32term_getkey ,
 que vuelca la pantalla y llama a
 .BR v32term_key_source .
-Por defecto es el teclado en pantalla; un programa con su propia idea de cómo debe escribir
+Por defecto es el teclado en pantalla o, con un teclado v32kbd conectado, las teclas tecleadas en él (un botón del mando sigue abriendo el teclado en pantalla); un programa con su propia idea de cómo debe escribir
 el mando (un juego que asigna botones a órdenes) lo apunta a su propia función, y aún puede
 llamar a
 .B v32osk_getkey
@@ -180,6 +188,34 @@ Muestran el teclado en pantalla, con un título opcional en su borde, y devuelve
 carácter: la cruceta mueve, A escribe la tecla resaltada, B es Escape, X Retroceso, Y
 Espacio, L Mayús y R Ctrl para la siguiente tecla, y Start es Intro
 .RB ( V32KEY_ESC ", " V32KEY_BACKSPACE ", " V32KEY_ENTER ).
+.SS Teclado de v32io
+.TP
+.BI v32term_kbd_attach( puerto )
+Lee un teclado v32kbd de v32io en el puerto de mando 0 a 3 (normalmente 1); \-1 lo
+desconecta. El teclado se sondea una vez por fotograma, desde
+.B v32term_flush
+y
+.BR v32term_frame ,
+y se guardan hasta 64 teclas en cola.
+.TP
+.BR v32term_kbd_port ", " v32term_kbd_connected
+El puerto (\-1 si no hay); si hay uno y su puerto está conectado.
+.TP
+.B v32term_kbd_getc
+La siguiente tecla, o 0: un carácter de 32 a 255 con mayúsculas, bloq mayús y Ctrl
+aplicados, \(aq\en\(aq para Intro, 8, 9, 27 y 127 para Retroceso, Tab, Escape y Supr,
+.BR V32KBD_UP ", " V32KBD_DOWN ", " V32KBD_LEFT ", " V32KBD_RIGHT
+y
+.BI V32KBD_F( n )
+para las flechas y las teclas F, más
+.B V32KBD_SHIFTED
+si se pulsaba mayúsculas.
+.TP
+.BR v32term_kbd_pending ", " v32term_kbd_flush
+Cuántas teclas hay en cola; descartarlas.
+.TP
+.BI v32term_kbd_down( código )
+Si la tecla con ese código v32kbd está pulsada.
 .SH EJEMPLOS
 Un menú manejado con la cruceta:
 .PP

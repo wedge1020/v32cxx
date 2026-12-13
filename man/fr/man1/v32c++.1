@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "7 décembre 2026" "v32c++ 20261207-release" "Commandes utilisateur"
+.TH V32C++ 1 "13 décembre 2026" "v32c++ 20261213-dev" "Commandes utilisateur"
 .SH NOM
 v32c++, v32c \- transpile un sous-ensemble de C++ (ou de C) en C Vircon32
 .SH SYNOPSIS
@@ -31,7 +31,7 @@ v32c++, v32c \- transpile un sous-ensemble de C++ (ou de C) en C Vircon32
 .RB [ \-\-alloc=malloc | arena | gc ]
 .RB [ \-\-heap\-words=N ]
 .RB [ \-\-gc\-threshold=N ]
-.RB [ \-\-target=vircon32 | standard ]
+.RB [ \-\-target=vircon32 | v32cc | standard ]
 .RB [ \-\-reject\-bit\-fields ]
 .RB [ \-\-no\-signed\-shift ]
 .RB [ \-\-no\-unsigned\-ops ]
@@ -522,6 +522,26 @@ Dialecte C de sortie :
 .BR v32 ,
 la valeur par défaut) vise partout les particularités du vrai compilateur
 Vircon32 ;
+.B v32cc
+est le même C Vircon32 écrit pour v32cc : le
+.B >>
+signé et les comparaisons signées restent natifs, et les opérandes d'un
+.BR >> ,
+.BR < ,
+.BR > ,
+.BR <= ,
+.BR >= ,
+.B /
+ou
+.B %
+non signé reçoivent une conversion
+.B (unsigned)
+au lieu des appels d'aide dont le compilateur officiel a besoin
+(impliqué par
+.B \-\-compiler=v32cc
+si aucun
+.B \-\-target
+n'est donné) ;
 .B standard
 (ou
 .BR std )

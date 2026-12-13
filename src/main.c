@@ -58,6 +58,8 @@ extern int g_build_debug;
 extern int g_yield_quantum;
 extern const char *g_yield_func, *g_yield_counter;
 int g_unsigned_ops = 1;        /* cleared by --no-unsigned-ops */
+int g_v32cc_ops = 0;          /* --target=v32cc, or implied by a v32cc --compiler (driver.h) */
+static int g_target_given = 0; /* --target was on the command line */
 int g_silence_unused = 0;      /* set by --silence-unused-args */
 int g_alloc_arena = 0;         /* --alloc=arena: new/new[]/vector buffers come from an arena */
 int g_heap_words = 262144;     /* --heap-words=N: the arena's size, in words */
@@ -103,7 +105,7 @@ static char *invoked_name(const char *argv0) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--build-scripts[=sh,bat,make]] [--build-script-dir=DIR] [-MD] [-MF file] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
+    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--build-scripts[=sh,bat,make]] [--build-script-dir=DIR] [-MD] [-MF file] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|v32cc|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
     fprintf(stderr, "  -o output.c   write generated Vircon32 C to this file (default:\n"
                      "                <input> with its extension replaced by .c)\n");
     fprintf(stderr,  "  --no-signed-shift\n"
@@ -236,7 +238,10 @@ static void print_usage(const char *prog_name) {
                      "                make a bit-field an error instead of a warning (by\n"
                      "                default it becomes a full-word member)\n");
     fprintf(stderr,  "  --target=X    output C dialect: \"vircon32\" (or \"v32\", the default)\n"
-                     "                for the real Vircon32 compiler's own quirks, or\n"
+                     "                for the real Vircon32 compiler's own quirks,\n"
+                     "                \"v32cc\" for v32cc (the default with a v32cc\n"
+                     "                --compiler: its `>>` and unsigned operations\n"
+                     "                are C's, no helper functions), or\n"
                      "                \"standard\" (or \"std\") for plain, portable C --\n"
                      "                no cart-packing XML or debug map either way for\n"
                      "                --target=standard, since both are Vircon32-\n"
@@ -688,13 +693,19 @@ int  main (int  argc, char **argv)
                  * for instance) -- no reason to special-case this one
                  * flag's own matching to be more lenient than the rest
                  * of the tool already is. */
+                g_target_given = 1;
+                g_v32cc_ops = 0;
                 if (strcmp(optarg, "vircon32") == 0 || strcmp(optarg, "v32") == 0) {
                     g_target = TARGET_VIRCON32;
+                } else if (strcmp(optarg, "v32cc") == 0) {
+                    /* the Vircon32 dialect, for v32cc: its `>>` and unsigned operations are C's */
+                    g_target = TARGET_VIRCON32;
+                    g_v32cc_ops = 1;
                 } else if (strcmp(optarg, "standard") == 0 || strcmp(optarg, "std") == 0) {
                     g_target = TARGET_STANDARD;
                 } else {
                     fprintf(stderr, "---- error: unrecognized --target value '%s' "
-                                     "(expected vircon32, v32, standard, or std) ----\n", optarg);
+                                     "(expected vircon32, v32, v32cc, standard, or std) ----\n", optarg);
                     return 1;
                 }
                 break;
@@ -817,6 +828,11 @@ int  main (int  argc, char **argv)
                 return 1;
         }
     }
+
+    /* A v32cc compiler (--compiler=v32cc..., --compiler-style=v32cc or $V32CXX_COMPILER) reads C's `>>` and
+     * unsigned operations as C does, not as the stock compiler does: write the C for it, unless a --target
+     * said otherwise. */
+    if (!g_target_given && compiler_is_v32cc()) g_v32cc_ops = 1;
 
     if (g_target == TARGET_STANDARD) {
         /* Cart-packing XML and the debug map are both Vircon32-

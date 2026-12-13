@@ -142,6 +142,11 @@ extern int g_reject_bit_fields;
  * C too. Read by lower.c. */
 extern int g_signed_shift;
 extern int g_unsigned_ops;      /* cleared by --no-unsigned-ops */
+/* --target=v32cc (also implied by a v32cc --compiler): the Vircon32 dialect for
+ * v32cc, whose `>>` of an int is arithmetic and which has real unsigned
+ * operations. The signed-shift and unsigned-operation rewrites above are
+ * replaced by `(unsigned)` casts where C reads an operand as unsigned. */
+extern int g_v32cc_ops;
 extern int g_alloc_arena;       /* --alloc=arena */
 extern int g_heap_words;        /* --heap-words=N */
 extern int g_alloc_gc;          /* --alloc=gc (conservative mark-sweep; shares the arena's hook) */

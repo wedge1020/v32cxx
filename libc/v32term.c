@@ -10,6 +10,8 @@
 
 int v32term_paper = 0xFF000000;             /* see v32term.h */
 
+static void v32term_kbd_probe(void);        /* v32kbd keyboard, further down */
+
 static int v32term_want[V32TERM_CELLS];     /* what should be on screen */
 static int v32term_shown[V32TERM_CELLS];    /* what is; -1 = unknown */
 static int v32term_ready = 0;
@@ -275,6 +277,7 @@ void v32term_flush(void)
              * pixel budget the GPU would silently drop them */
             if (v32term_gpu_room() < 2000)
                 end_frame();
+                v32term_kbd_probe();
             ch = cell & V32TERM_CHAR;
             ink = v32term_palette[(cell >> 12) & 15];
             paper = v32term_paper;
@@ -324,6 +327,7 @@ void v32term_frame(void)
 {
     v32term_flush();
     end_frame();
+    v32term_kbd_probe();
 }
 
 /* ---- teletype ------------------------------------------------------------- */
@@ -514,6 +518,206 @@ int v32pad_any_hit(void)
     return 0;
 }
 
+/* ---- v32kbd keyboard ------------------------------------------------------- */
+
+/* Protocol (see docs/V32IO.md): the 11 controls of the keyboard's gamepad
+ * port carry one key event at a time, held until the next. Left/Right is a
+ * strobe that changes side with every event, Up = press, Down = release,
+ * Start/A/B/X/Y/L/R = the 7-bit key code. Codes 30 and 31 are codepage
+ * prefixes: the event after one is a typed character (payload + 128 or
+ * payload). The device reports at most one event per frame, so it is read
+ * on every frame the terminal ends. */
+#define V32KBD_QUEUE        64
+#define V32KBD_KEYS         128
+#define V32KBD_PAGE_TIMEOUT 30              /* frames a prefix waits for its payload */
+
+static int v32kbd_port = -1;
+static int v32kbd_connected = 0;
+static int v32kbd_side = 0;                 /* last strobe side seen (0 none) */
+static int v32kbd_page = 0;                 /* prefix waiting for its payload */
+static int v32kbd_page_frame = 0;
+static int v32kbd_caps = 0;
+static int v32kbd_last_frame = -1;          /* frame of the last probe */
+static int v32kbd_held[V32KBD_KEYS];
+static int v32kbd_queue[V32KBD_QUEUE];
+static int v32kbd_first = 0;
+static int v32kbd_count = 0;
+
+/* the packed controls of the selected gamepad (bit n = control n held) */
+static int v32kbd_scan(void)
+{
+    int raw = 0;
+
+    if (gamepad_left() > 0)         raw |= 1;
+    if (gamepad_right() > 0)        raw |= 2;
+    if (gamepad_up() > 0)           raw |= 4;
+    if (gamepad_down() > 0)         raw |= 8;
+    if (gamepad_button_start() > 0) raw |= 16;
+    if (gamepad_button_a() > 0)     raw |= 32;
+    if (gamepad_button_b() > 0)     raw |= 64;
+    if (gamepad_button_x() > 0)     raw |= 128;
+    if (gamepad_button_y() > 0)     raw |= 256;
+    if (gamepad_button_l() > 0)     raw |= 512;
+    if (gamepad_button_r() > 0)     raw |= 1024;
+    return raw;
+}
+
+static void v32kbd_push(int c)
+{
+    if (c != 0 && v32kbd_count < V32KBD_QUEUE) {
+        v32kbd_queue[(v32kbd_first + v32kbd_count) % V32KBD_QUEUE] = c;
+        v32kbd_count++;
+    }
+}
+
+static char *v32kbd_plain = "1234567890-=[]\\;',./`";
+static char *v32kbd_shift = "!@#$%^&*()_+{}|:\"<>?~";
+
+/* what pressing `key` types now (US layout), or 0 for a modifier */
+static int v32kbd_char(int key)
+{
+    int shift = v32kbd_held[6] || v32kbd_held[7];
+    int ctrl = v32kbd_held[10] || v32kbd_held[11];
+    int i;
+
+    if (key >= 1 && key <= 4)               /* arrows */
+        return 0x100 + key + (shift ? V32KBD_SHIFTED : 0);
+    if (key >= 14 && key <= 25)             /* F1..F12 */
+        return V32KBD_F(key - 13) + (shift ? V32KBD_SHIFTED : 0);
+    if (key == 13)
+        return '\n';
+    if (key == 8 || key == 9 || key == 27 || key == 127)
+        return key;
+    if (key < 32)                           /* modifiers, caps lock */
+        return 0;
+    if (key >= 'a' && key <= 'z') {
+        if (ctrl)
+            return key & 31;
+        return (shift != v32kbd_caps) ? key - 32 : key;
+    }
+    if (shift)
+        for (i = 0; v32kbd_plain[i] != 0; i++)
+            if (v32kbd_plain[i] == key)
+                return v32kbd_shift[i];
+    return key;
+}
+
+static void v32term_kbd_probe(void)
+{
+    int previous, raw, side, key, frame, plugged;
+
+    if (v32kbd_port < 0)
+        return;
+    frame = get_frame_counter();
+    if (frame == v32kbd_last_frame)
+        return;
+    v32kbd_last_frame = frame;
+    previous = get_selected_gamepad();
+    select_gamepad(v32kbd_port);
+    plugged = gamepad_is_connected();
+    raw = plugged ? v32kbd_scan() : 0;
+    select_gamepad(previous);
+    if (plugged && !v32kbd_connected) {
+        /* just connected: its history is gone, so the strobe starts over */
+        v32kbd_side = 0;
+        v32kbd_page = 0;
+    }
+    v32kbd_connected = plugged;
+    side = raw & 3;
+    if (side == 0 || side == v32kbd_side)
+        return;
+    v32kbd_side = side;
+    key = (raw >> 4) & 127;
+    if (v32kbd_page != 0) {
+        if (frame - v32kbd_page_frame <= V32KBD_PAGE_TIMEOUT) {
+            key = (v32kbd_page == 30) ? key + 128 : key;
+            if (key >= 32)                  /* below 32 a character reads as a key code */
+                v32kbd_push(key);
+            v32kbd_page = 0;
+            return;
+        }
+        v32kbd_page = 0;
+    }
+    if (key == 30 || key == 31) {
+        v32kbd_page = key;
+        v32kbd_page_frame = frame;
+        return;
+    }
+    if (key == 0)
+        return;
+    v32kbd_held[key] = (raw & 4) != 0;
+    if (!v32kbd_held[key])
+        return;
+    if (key == 5)
+        v32kbd_caps = !v32kbd_caps;
+    v32kbd_push(v32kbd_char(key));
+}
+
+void v32term_kbd_attach(int port)
+{
+    int k, previous;
+
+    v32kbd_port = (port >= 0 && port <= 3) ? port : -1;
+    v32kbd_count = 0;
+    v32kbd_page = 0;
+    v32kbd_caps = 0;
+    v32kbd_last_frame = -1;
+    for (k = 0; k < V32KBD_KEYS; k++)
+        v32kbd_held[k] = 0;
+    v32kbd_side = 0;
+    v32kbd_connected = 0;
+    if (v32kbd_port < 0)
+        return;
+    /* the device keeps showing its last event, even across a reset:
+     * take its strobe side as the starting point */
+    previous = get_selected_gamepad();
+    select_gamepad(v32kbd_port);
+    v32kbd_connected = gamepad_is_connected();
+    if (v32kbd_connected)
+        v32kbd_side = v32kbd_scan() & 3;
+    select_gamepad(previous);
+}
+
+int v32term_kbd_port(void)
+{
+    return v32kbd_port;
+}
+
+int v32term_kbd_connected(void)
+{
+    return v32kbd_port >= 0 && v32kbd_connected;
+}
+
+int v32term_kbd_getc(void)
+{
+    int c;
+
+    v32term_kbd_probe();
+    if (v32kbd_count == 0)
+        return 0;
+    c = v32kbd_queue[v32kbd_first];
+    v32kbd_first = (v32kbd_first + 1) % V32KBD_QUEUE;
+    v32kbd_count--;
+    return c;
+}
+
+int v32term_kbd_pending(void)
+{
+    return v32kbd_count;
+}
+
+void v32term_kbd_flush(void)
+{
+    v32kbd_count = 0;
+}
+
+int v32term_kbd_down(int code)
+{
+    if (code <= 0 || code >= V32KBD_KEYS)
+        return 0;
+    return v32kbd_held[code];
+}
+
 /* ---- on-screen keyboard ---------------------------------------------------- */
 
 #define V32OSK_ROWS 4
@@ -586,6 +790,12 @@ int v32osk_getkey_titled(char *title)
     while (key < 0) {
         v32osk_draw(top, left, title, ctrl);
         v32pad_poll();
+        key = v32term_kbd_getc();           /* a v32kbd keyboard types too */
+        if (key >= 256)                     /* arrows, F keys: not characters */
+            key = 0;
+        if (key > 0)
+            break;
+        key = -1;
         if (v32pad_hit(V32PAD_LEFT))
             v32osk_col = (v32osk_col + V32OSK_KEYS - 1) % V32OSK_KEYS;
         if (v32pad_hit(V32PAD_RIGHT))
@@ -623,7 +833,28 @@ int v32osk_getkey(void)
     return v32osk_getkey_titled(NULL);
 }
 
-int (*v32term_key_source)(void) = v32osk_getkey;
+/* The default key source: the on-screen keyboard. With a v32kbd keyboard
+ * connected it waits instead for a typed key, and brings the on-screen
+ * keyboard up only when a gamepad button is pressed. */
+static int v32term_default_key(void)
+{
+    int c;
+
+    if (!v32term_kbd_connected())
+        return v32osk_getkey();
+    for (;;) {
+        c = v32term_kbd_getc();
+        if (c > 0 && c < 256)
+            return c;
+        if (v32pad_any_hit())
+            return v32osk_getkey();
+        v32pad_poll();
+        if (!v32term_kbd_connected())
+            return v32osk_getkey();
+    }
+}
+
+int (*v32term_key_source)(void) = v32term_default_key;
 
 int v32term_getkey(void)
 {

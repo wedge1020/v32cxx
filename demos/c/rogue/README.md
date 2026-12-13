@@ -120,6 +120,38 @@ terminal, as a player would, so Rogue's sources need no hooks:
 
 In menus: up/down, A picks, B cancels.
 
+### Keyboard (v32io v32kbd)
+
+A v32io keyboard on gamepad port 2 plays Rogue as on a terminal, and the
+gamepad on port 1 keeps working beside it (the two can be mixed freely).
+The keyboard can be a real USB keyboard through the v32io adaptor, the
+`v32kbd` device of a patched DesktopEmulator, or v32sim's emulated one
+(`v32sim --v32kbd=1 ...`). See `docs/V32IO.md` in the v32c++ tree.
+
+| Key | Action |
+|-----|--------|
+| Any Rogue command key | That command, as on Unix (`hjklyubn`, `s`, `i`, `q`, `Q`, `^P`...) |
+| Arrow keys | Move; with shift: run |
+| Enter / Escape | Answer or cancel a prompt |
+
+- Menus (the pack, which hand, quit, the B and Y menus): the arrows
+  choose, Enter picks, Escape cancels, and the key Rogue asked for (a
+  pack letter, `y`/`n`, a command) answers at once.
+- Save-slot menus: arrows and Enter, or the slot's number.
+- `--More--` and "press space": any key.
+- Free text and the options screen: typed on the keyboard; a gamepad
+  button brings up the on-screen keyboard instead (which also takes
+  typed keys while it is open).
+- The title screen and the instructions: arrows, Enter, Escape. The title
+  screen says "Keyboard connected" when it sees one.
+
+The port is set at build time: `make KBD_PORT=2` reads gamepad 3,
+`make KBD_PORT=-1` leaves the keyboard out (the default is 1, gamepad 2).
+Without a keyboard nothing changes: the game plays exactly as before.
+
+`make kbdcheck` runs the scripted v32sim sessions in `tests/` (keyboard,
+gamepad, and the two mixed; needs v32sim on PATH).
+
 ## Differences from Unix Rogue
 
 - Up to four saved games, in numbered slots on the memory card.

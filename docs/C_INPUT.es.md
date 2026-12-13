@@ -214,7 +214,7 @@ del directorio de cabeceras instalado, por defecto
 | Parte | Qué da a un programa en C |
 |---|---|
 | `v32libc.c` | la familia `printf`, `sscanf`, `malloc`/`free` con un puntero nulo de C, funciones de cadenas y ctype que le faltan al SDK, `time`/`localtime`, `exit` (espera a START y luego reinicia el cartucho), `strerror` |
-| `v32term.c` | Una pantalla de texto de 80x24 con celdas de 8x15 dibujadas con la fuente de la BIOS, con color, vídeo inverso y los bloques de sombreado (caracteres 17-20); lectura del gamepad; un teclado en pantalla |
+| `v32term.c` | Una pantalla de texto de 80x24 con celdas de 8x15 dibujadas con la fuente de la BIOS, con color, vídeo inverso y los bloques de sombreado (caracteres 17-20); lectura del gamepad; un teclado en pantalla; un lector de teclado v32kbd de v32io (`v32term_kbd_*`) |
 | `v32curses.c` | curses sobre esa pantalla: ventanas, `move`/`addch`/`printw`/`mvwinch`, `getch`, refresco |
 | `v32file.c` | Archivos en la tarjeta de memoria: `fopen`, `fread`, `fwrite`, `getc`, `putc`, `fclose`, `rewind`, `fseek`, `remove`, `rename`, `unlink`, `stat` |
 

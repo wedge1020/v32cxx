@@ -3,6 +3,8 @@
 #   make          transpile, compile, assemble and pack bin/rogue.v32
 #   make debug    the same, with debug info for the assembler and v32c++
 #   make clean
+#   make kbdcheck  play scripted sessions in v32sim: v32kbd keyboard, gamepad,
+#                  both at once (tests/*.cmd; needs v32sim on PATH)
 #
 # Needs v32c++ and the Vircon32 DevTools (compile, assemble, packrom) on
 # PATH. There is nothing else to convert: the game has no texture and no
@@ -37,8 +39,14 @@ ifdef SEED
 TRANSPILER   += -DV32LIBC_FIXED_TIME=$(SEED)
 endif
 
+# The gamepad port of a v32kbd keyboard (v32io), 0-3; 1 (gamepad 2) unless
+# set: make KBD_PORT=2. KBD_PORT=-1 leaves the keyboard out.
+ifdef KBD_PORT
+TRANSPILER   += -DROGUE_KBD_PORT=$(KBD_PORT)
+endif
+
 # --- Phony Targets ---
-.PHONY: all clang asm vbin v32 debug clean prep
+.PHONY: all clang asm vbin v32 debug clean prep kbdcheck
 
 all: prep clang asm vbin v32
 
@@ -84,6 +92,25 @@ bin/$(DEMO).v32: obj/$(DEMO).vbin
 ifneq ($(HAVE_OPTIMIZER),)
 	$(PACKER) obj/$(DEMO)Opt.xml -o bin/$(DEMO)Opt.v32
 endif
+
+# --- Scripted play in v32sim ---
+# Each tests/NAME.cmd is a v32sim batch script, played on a fresh memory card:
+# the keyboard sessions with a v32kbd on gamepad 2 (port 1, KBD_PORT's
+# default), the gamepad one with no keyboard at all.
+SIM      = v32sim
+KBDCHECK = keyboard keyboard-save gamepad mixed
+
+kbdcheck: bin/$(DEMO).v32
+	@for t in $(KBDCHECK); do \
+	    kbd="--v32kbd=1 --kbd-sync"; \
+	    if [ "$$t" = gamepad ]; then kbd=""; fi; \
+	    printf 'V32-MEMC' > obj/kbdcheck.memc; \
+	    head -c 1048576 /dev/zero >> obj/kbdcheck.memc; \
+	    if $(SIM) -q --fast $$kbd -M obj/kbdcheck.memc bin/$(DEMO).v32 \
+	        < tests/$$t.cmd > obj/kbdcheck-$$t.log 2>&1; \
+	    then echo "ok   $$t"; \
+	    else echo "FAIL $$t (see obj/kbdcheck-$$t.log)"; exit 1; fi; \
+	done
 
 # --- Clean Up ---
 clean:

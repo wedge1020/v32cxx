@@ -246,9 +246,10 @@ void v32_exit(int status)
     v32term_attr(V32TERM_INK(V32INK_YELLOW));
     v32term_puts(v32_exit_prompt);
     v32term_attr(0);
+    v32term_kbd_flush();
     do {
         v32pad_poll();
-    } while (!v32pad_hit(V32PAD_START));
+    } while (!v32pad_hit(V32PAD_START) && v32term_kbd_getc() != V32KEY_ENTER);
     clear_screen(color_black);
     end_frame();
     v32_restart();

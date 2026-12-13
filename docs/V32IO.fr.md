@@ -519,6 +519,29 @@ Le comportement est le même, avec ces différences délibérées :
 
 ---
 
+## Programmes C : le lecteur de clavier de v32term
+
+Les programmes C construits sur la bibliothèque C de v32c++
+(`libc/v32term.h`, l'écran texte de la démo rogue) lisent un clavier v32kbd
+sans les en-têtes C++ :
+
+| Appel | Rôle |
+| ----- | ---- |
+| `v32term_kbd_attach(port)` | écoute sur le port de manette 0 à 3, en général 1 (`-1` arrête) |
+| `v32term_kbd_connected()` | une manette est-elle branchée sur ce port |
+| `v32term_kbd_getc()` | touche suivante, ou 0 : caractères 32 à 255 (Maj, verr. maj. et Ctrl appliqués), `'\n'`, 8, 9, 27, 127, `V32KBD_UP`/`DOWN`/`LEFT`/`RIGHT`, `V32KBD_F(n)`, plus `V32KBD_SHIFTED` sur une flèche ou touche F avec Maj |
+| `v32term_kbd_pending()`, `v32term_kbd_flush()` | touches en file |
+| `v32term_kbd_down(code)` | cette touche (un code v32kbd) est-elle enfoncée |
+
+Le lecteur interroge une fois par image depuis `v32term_flush()`/`v32term_frame()`,
+garde jusqu'à 64 touches en file et suit les préfixes de page de codes ; la
+même règle que plus haut s'applique donc : il faut que les images continuent.
+Une fois un clavier attaché et branché, le `v32term_key_source` par défaut
+prend les touches tapées et n'ouvre le clavier à l'écran qu'à l'appui d'un
+bouton de la manette, si bien que les programmes de style curses ont le
+clavier sans autre changement. `demos/c/rogue` utilise le port 1 (`make
+KBD_PORT=2` en choisit un autre) et `make kbdcheck` y joue dans v32sim.
+
 ## Exemples
 
 `demos/cxx/v32io/` (voir son [README](../demos/cxx/v32io/README.md)) :

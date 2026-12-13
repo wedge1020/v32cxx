@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32TERM 3v32 "7 décembre 2026" "v32c++ 20261207-release" "Bibliothèque v32c++"
+.TH V32TERM 3v32 "13 décembre 2026" "v32c++ 20261213-dev" "Bibliothèque v32c++"
 .SH NOM
 v32term \- un écran texte de 80\(mu24, la lecture de la manette et un clavier à l'écran
 .SH SYNOPSIS
@@ -42,6 +42,14 @@ v32term \- un écran texte de 80\(mu24, la lecture de la manette et un clavier �
 .B "int  v32term_getkey( void );"
 .B "int  v32osk_getkey( void );"
 .BI "int  v32osk_getkey_titled( char *" title " );"
+.PP
+.BI "void v32term_kbd_attach( int " port " );"
+.B "int  v32term_kbd_port( void );"
+.B "int  v32term_kbd_connected( void );"
+.B "int  v32term_kbd_getc( void );"
+.B "int  v32term_kbd_pending( void );"
+.B "void v32term_kbd_flush( void );"
+.BI "int  v32term_kbd_down( int " code " );"
 .fi
 .SH DESCRIPTION
 .SS L'écran
@@ -170,7 +178,7 @@ Les programmes lisent les touches par
 .BR v32term_getkey ,
 qui vide l'écran et appelle
 .BR v32term_key_source .
-Par défaut, c'est le clavier à l'écran ; un programme qui a sa propre idée de la façon dont la
+Par défaut, c'est le clavier à l'écran ou, une fois un clavier v32kbd attaché et branché, les touches tapées dessus (un bouton de la manette ouvre toujours le clavier à l'écran) ; un programme qui a sa propre idée de la façon dont la
 manette doit saisir (un jeu qui associe des boutons à des commandes) le fait pointer vers sa
 propre fonction, et peut encore appeler
 .B v32osk_getkey
@@ -182,6 +190,35 @@ caractère : la croix directionnelle déplace, A saisit la touche en surbrillanc
 Échap, X Retour arrière, Y Espace, L Maj et R Ctrl pour la touche suivante, et Start est
 Entrée
 .RB ( V32KEY_ESC ", " V32KEY_BACKSPACE ", " V32KEY_ENTER ).
+.SS Clavier v32io
+.TP
+.BI v32term_kbd_attach( port )
+Lit un clavier v32kbd de v32io sur le port de manette 0 à 3 (en général 1) ; \-1 le
+détache. Le clavier est interrogé une fois par image, depuis
+.B v32term_flush
+et
+.BR v32term_frame ,
+et jusqu'à 64 touches sont mises en file.
+.TP
+.BR v32term_kbd_port ", " v32term_kbd_connected
+Le port (\-1 s'il n'y en a pas) ; s'il y en a un et que son port est branché.
+.TP
+.B v32term_kbd_getc
+La touche suivante, ou 0 : un caractère de 32 à 255 avec Maj, verr. maj. et Ctrl
+appliqués, \(aq\en\(aq pour Entrée, 8, 9, 27 et 127 pour Retour arrière, Tab, Échap et
+Suppr,
+.BR V32KBD_UP ", " V32KBD_DOWN ", " V32KBD_LEFT ", " V32KBD_RIGHT
+et
+.BI V32KBD_F( n )
+pour les flèches et les touches F, plus
+.B V32KBD_SHIFTED
+si Maj était enfoncée.
+.TP
+.BR v32term_kbd_pending ", " v32term_kbd_flush
+Combien de touches sont en file ; les jeter.
+.TP
+.BI v32term_kbd_down( code )
+Si la touche de ce code v32kbd est enfoncée.
 .SH EXEMPLES
 Un menu piloté par la croix directionnelle :
 .PP

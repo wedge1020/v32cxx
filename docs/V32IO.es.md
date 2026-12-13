@@ -521,6 +521,29 @@ El comportamiento es el mismo, con estas diferencias deliberadas:
 
 ---
 
+## Programas en C: el lector de teclado de v32term
+
+Los programas en C construidos sobre la biblioteca de C propia de v32c++
+(`libc/v32term.h`, la pantalla de texto que usa la demo rogue) leen un
+teclado v32kbd sin las cabeceras de C++:
+
+| Llamada | Hace |
+| ------- | ---- |
+| `v32term_kbd_attach(puerto)` | escucha en el puerto de mando 0 a 3, normalmente 1 (`-1` lo detiene) |
+| `v32term_kbd_connected()` | si hay un mando conectado en ese puerto |
+| `v32term_kbd_getc()` | la siguiente tecla, o 0: caracteres 32 a 255 (con mayúsculas, bloq mayús y Ctrl aplicados), `'\n'`, 8, 9, 27, 127, `V32KBD_UP`/`DOWN`/`LEFT`/`RIGHT`, `V32KBD_F(n)`, más `V32KBD_SHIFTED` en una flecha o tecla F con mayúsculas |
+| `v32term_kbd_pending()`, `v32term_kbd_flush()` | teclas en cola |
+| `v32term_kbd_down(código)` | si esa tecla (un código v32kbd) está pulsada |
+
+El lector sondea una vez por fotograma desde `v32term_flush()`/`v32term_frame()`,
+guarda hasta 64 teclas en cola y sigue los prefijos de página de códigos, así
+que vale la misma regla de arriba: que los fotogramas sigan corriendo. Con un
+teclado conectado, el `v32term_key_source` por defecto toma las teclas
+tecleadas y abre el teclado en pantalla solo al pulsar un botón del mando,
+así que los programas de estilo curses reciben el teclado sin otro cambio.
+`demos/c/rogue` usa el puerto 1 (`make KBD_PORT=2` elige otro) y `make
+kbdcheck` lo juega en v32sim.
+
 ## Ejemplos
 
 `demos/cxx/v32io/` (ver su [README](../demos/cxx/v32io/README.md)):

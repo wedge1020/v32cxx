@@ -25,6 +25,13 @@
  *   y/n, left/right    a two-line menu (quitting, saving, which hand)
  *   anything else that waits at a prompt, and text: the on-screen keyboard
  *
+ * A v32kbd keyboard (v32io: a real USB keyboard through the adaptor, or
+ * an emulator's v32kbd device) on gamepad port 2 works alongside the
+ * gamepad: typed keys go to Rogue as on Unix, the arrow keys move (with
+ * shift: run), and in the pop-up menus the arrows choose, Enter picks,
+ * Escape cancels and any other key answers the question directly. See
+ * ROGUE_KBD_PORT in title.c.
+ *
  * How does it know what Rogue is asking? Rogue's sources are not changed
  * to tell it. It reads the screen, as a player would: the prompt is
  * right there on the message line, with the cursor after it.
@@ -43,6 +50,54 @@ void save_slot_label(int slot, char *buf);
 void save_adopt_old();
 
 static int pad_save_slot = -1;	/* the slot whose file name is about to be typed */
+
+/* ---- the v32kbd keyboard ---------------------------------------------------- */
+
+/*
+ * pad_arrow:
+ *	The Rogue movement key for an arrow key from the keyboard
+ *	(shifted: the running one); 0 for any other key.
+ */
+static int
+pad_arrow(int key)
+{
+    int run = (key & V32KBD_SHIFTED) != 0;
+    int c;
+
+    switch (key & ~V32KBD_SHIFTED)
+    {
+	case V32KBD_UP:		c = 'k'; break;
+	case V32KBD_DOWN:	c = 'j'; break;
+	case V32KBD_LEFT:	c = 'h'; break;
+	case V32KBD_RIGHT:	c = 'l'; break;
+	default:		return 0;
+    }
+    return run ? toupper(c) : c;
+}
+
+/*
+ * pad_text:
+ *	A key typed in answer to a prompt (the title says what for). With
+ *	a keyboard connected it is typed there, and a gamepad button
+ *	brings up the on-screen keyboard instead; without one, the
+ *	on-screen keyboard.
+ */
+static int
+pad_text(char *title)
+{
+    int key;
+
+    while (v32term_kbd_connected())
+    {
+	key = v32term_kbd_getc();
+	if (key > 0 && key < 256)
+	    return key;
+	if (v32pad_any_hit())
+	    break;
+	v32pad_poll();
+    }
+    return v32osk_getkey_titled(title);
+}
 
 /* ---- characters waiting to be handed to Rogue ---------------------------- */
 
@@ -111,15 +166,22 @@ pad_on_screen(char *text)
 static char pad_labels[PAD_MENU_MAX][PAD_LABEL_LEN];
 static int pad_saved[V32TERM_CELLS];
 
+static int pad_menu_key;	/* the key typed when pad_menu() returned -3 */
+
 /*
  * pad_menu:
  *	Show pad_labels[0..count-1] under a title and let the player
- *	pick one. Returns its index, or -1 if cancelled with B.
+ *	pick one. Returns its index, or -1 if cancelled with B (or
+ *	Escape on the keyboard). On the keyboard the arrows choose and
+ *	Enter picks; any other key typed returns -3 with the key in
+ *	pad_menu_key when `pass` is set (the menu stands for a question
+ *	Rogue asked, which the key answers), and otherwise picks entry
+ *	1 to 9 by its number.
  */
 static int
-pad_menu(char *title, int count, int start)
+pad_menu(char *title, int count, int start, bool pass)
 {
-    int i, width, height, top, left, first, sel, attr, len;
+    int i, width, height, top, left, first, sel, attr, len, key;
     int choice = -2;
 
     width = (int) strlen(title) + 4;
@@ -167,6 +229,26 @@ pad_menu(char *title, int count, int start)
 	    choice = sel;
 	if (v32pad_hit(V32PAD_B))
 	    choice = -1;
+	key = v32term_kbd_getc();
+	if (choice != -2 || key == 0)
+	    continue;
+	if ((key & ~V32KBD_SHIFTED) == V32KBD_UP)
+	    sel = (sel + count - 1) % count;
+	else if ((key & ~V32KBD_SHIFTED) == V32KBD_DOWN)
+	    sel = (sel + 1) % count;
+	else if (key == '\n')
+	    choice = sel;
+	else if (key == ESCAPE)
+	    choice = -1;
+	else if (key >= 256)
+	    ;			/* other arrows, F keys */
+	else if (pass)
+	{
+	    pad_menu_key = key;
+	    choice = -3;
+	}
+	else if (key >= '1' && key <= '9' && key - '1' < count)
+	    choice = key - '1';
     }
     v32term_restore(pad_saved);
     v32term_flush();
@@ -238,7 +320,13 @@ pad_command_menu(char *title, struct pad_command *cmds, int count, int *last)
 
     for (i = 0; i < count; i++)
 	strcpy(pad_labels[i], cmds[i].pc_label);
-    choice = pad_menu(title, count, *last);
+    choice = pad_menu(title, count, *last, TRUE);
+    if (choice == -3)
+    {
+	/* a command typed on the keyboard: that, instead */
+	pad_queue[pad_queued++] = (char) pad_menu_key;
+	return TRUE;
+    }
     if (choice < 0)
 	return FALSE;
     *last = choice;
@@ -325,7 +413,9 @@ pad_pick_item(char *prompt)
 	}
 	if (count == 0)
 	    return ESCAPE;
-	choice = pad_menu(title, count, 0);
+	choice = pad_menu(title, count, 0, TRUE);
+	if (choice == -3)
+	    return pad_menu_key;	/* the pack letter, typed */
 	if (choice < 0)
 	    return ESCAPE;
 	if (letters[choice] != '\0')
@@ -382,7 +472,7 @@ pad_wait_button()
     for (;;)
     {
 	v32pad_poll();
-	if (v32pad_any_hit() || pad_direction() != 0)
+	if (v32pad_any_hit() || pad_direction() != 0 || v32term_kbd_getc() != 0)
 	    return;
     }
 }
@@ -403,6 +493,11 @@ pad_explore()
 	if (pad_queued > 0)
 	    return pad_pop();
 	v32pad_poll();
+	key = v32term_kbd_getc();
+	if (key >= 256)
+	    key = pad_arrow(key);	/* arrows move; F keys do nothing */
+	if (key != 0)
+	    return key;		/* typed: Rogue's own keys, as on Unix */
 	key = pad_direction();
 	if (key != 0)
 	{
@@ -468,6 +563,11 @@ rogue_pad_getkey()
 		return ESCAPE;
 	    if (v32pad_any_hit() || pad_direction() != 0)
 		return ' ';
+	    key = v32term_kbd_getc();
+	    if (key == ESCAPE && msg_esc)
+		return ESCAPE;
+	    if (key != 0)
+		return ' ';
 	}
     }
     /*
@@ -487,7 +587,7 @@ rogue_pad_getkey()
     }
     /* the options screen is a form: every answer is typed */
     if (curses_shown != stdscr && pad_on_screen("Inventory style"))
-	return v32osk_getkey_titled("Options: Enter next, - back, Esc done");
+	return pad_text("Options: Enter next, - back, Esc done");
 
     strcpy(prompt, pad_read_line(0));
     len = (int) strlen(prompt);
@@ -500,6 +600,11 @@ rogue_pad_getkey()
 	for (;;)
 	{
 	    v32pad_poll();
+	    key = v32term_kbd_getc();
+	    if (key >= 256)
+		key = tolower(pad_arrow(key));
+	    if (key != 0)
+		return key;		/* hjklyubn typed, an arrow, or Escape */
 	    key = pad_direction();
 	    if (key != 0)
 		return key;
@@ -515,7 +620,10 @@ rogue_pad_getkey()
     {
 	strcpy(pad_labels[0], "No, keep playing");
 	strcpy(pad_labels[1], "Yes, quit");
-	return pad_menu("Really quit?", 2, 0) == 1 ? 'y' : 'n';
+	key = pad_menu("Really quit?", 2, 0, TRUE);
+	if (key == -3)
+	    return pad_menu_key;
+	return key == 1 ? 'y' : 'n';
     }
 
     /*
@@ -529,7 +637,7 @@ rogue_pad_getkey()
 
 	for (key = 0; key < SAVE_SLOTS; key++)
 	    save_slot_label(key, pad_labels[key]);
-	slot = pad_menu("Save and stop playing: which slot?", SAVE_SLOTS, slot < 0 ? 0 : slot);
+	slot = pad_menu("Save and stop playing: which slot?", SAVE_SLOTS, slot < 0 ? 0 : slot, FALSE);
 	if (slot < 0)
 	    return ESCAPE;
 	if (strcmp(save_slot_name(slot), file_name) == 0)
@@ -552,14 +660,14 @@ rogue_pad_getkey()
 	 * back to the game.
 	 */
 	strcpy(pad_labels[0], strerror(errno));
-	pad_menu("The game was not saved", 1, 0);
+	pad_menu("The game was not saved", 1, 0, FALSE);
 	return ESCAPE;
     }
     if (strstr(prompt, "ish to overwrite it?") != NULL)
     {
 	strcpy(pad_labels[0], "Yes, replace the game saved there");
 	strcpy(pad_labels[1], "No, go back to playing");
-	return pad_menu("That slot is in use", 2, 0) == 0 ? 'y' : ESCAPE;
+	return pad_menu("That slot is in use", 2, 0, FALSE) == 0 ? 'y' : ESCAPE;
     }
 
     if (strstr(prompt, "eft hand or right hand") != NULL
@@ -567,7 +675,9 @@ rogue_pad_getkey()
     {
 	strcpy(pad_labels[0], "Left hand");
 	strcpy(pad_labels[1], "Right hand");
-	key = pad_menu("Which hand?", 2, 0);
+	key = pad_menu("Which hand?", 2, 0, TRUE);
+	if (key == -3)
+	    return pad_menu_key;
 	if (key < 0)
 	    return ESCAPE;
 	return key == 0 ? 'l' : 'r';
@@ -583,7 +693,7 @@ rogue_pad_getkey()
      * reads a command.
      */
     if (len > 0 && stdscr != NULL && stdscr->_cury == 0)
-	return v32osk_getkey_titled(prompt);
+	return pad_text(prompt);
 
     return pad_explore();
 }

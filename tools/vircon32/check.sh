@@ -17,6 +17,12 @@
 #
 #  Needs tools/vircon32/bin (build-tools.sh) and a v32sim checkout (V32SIM_HOME, default ../v32sim, then ../v32sim.git).
 #  Exit status: 0 if everything passed, 1 otherwise.
+#
+#  V32_CHECK_COMPILER=v32cc (the Makefile's `realcheck-v32cc`, after a `make test` with --target=v32cc) compiles
+#  every program with v32cc (`$V32CC`, default v32cc on PATH: -S --target-compat=v32cxx) instead of the stock
+#  compiler, and assembles it with v32as (`$V32AS`, default v32as on PATH; without one, v32cc --standard and the
+#  stock assembler). The stock packer and BIOS are used either way. 137program is not run there: it checks that
+#  `>>` of a signed value shifts LOGICALLY with --no-signed-shift, which is the stock compiler's `>>`, not v32cc's.
 # *****************************************************************************
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -42,6 +48,36 @@ if [ -n "$NOW" ] && [ "$CS_HEAD" != unknown ] && [ "$NOW" != "$CS_HEAD" ]; then
 fi
 echo "check.sh: toolchain $(sed -n 's/^compiler=//p' "$BIN/BUILD-INFO") from $CS_SRC"
 
+V32CC_MODE=
+SKIP_RUN=
+case "${V32_CHECK_COMPILER:-stock}" in
+    stock|compile) ;;
+    v32cc)
+        V32CC_MODE=1
+        SKIP_RUN="137program"
+        V32CC=${V32CC:-v32cc}
+        command -v "$V32CC" > /dev/null 2>&1 || { echo "check.sh: no v32cc ($V32CC) -- set V32CC or PATH" >&2; exit 1; }
+        V32AS=${V32AS:-v32as}
+        if command -v "$V32AS" > /dev/null 2>&1; then V32CC_STD=; else V32AS=; V32CC_STD=--standard; fi
+        echo "check.sh: compiling with $($V32CC --version 2>/dev/null | head -n 1), assembling with ${V32AS:-the stock assembler}"
+        ;;
+    *) echo "check.sh: V32_CHECK_COMPILER must be stock or v32cc" >&2; exit 1 ;;
+esac
+
+# compile_and_assemble NAME: out/NAME.c -> out/NAME.asm -> out/NAME.vbin
+compile_and_assemble() {
+    if [ -z "$V32CC_MODE" ]; then
+        "$BIN/compile"  "$1.c"   -o "$1.asm"  > "$1.compile.log" 2>&1 &&
+        "$BIN/assemble" "$1.asm" -o "$1.vbin" > "$1.asm.log"     2>&1
+    elif [ -n "$V32AS" ]; then
+        "$V32CC" -S --target-compat=v32cxx "$1.c" -o "$1.asm" > "$1.compile.log" 2>&1 &&
+        "$V32AS" -c -o "$1.vbin" "$1.asm"                       > "$1.asm.log"     2>&1
+    else
+        "$V32CC" -S $V32CC_STD --target-compat=v32cxx "$1.c" -o "$1.asm" > "$1.compile.log" 2>&1 &&
+        "$BIN/assemble" "$1.asm" -o "$1.vbin"                             > "$1.asm.log"     2>&1
+    fi
+}
+
 failed=0
 built=0
 unpacked=0
@@ -54,7 +90,7 @@ if [ -f "$ROOT/tests/real_variants.txt" ] && [ -x "$ROOT/bin/v32c++" ]; then
         case "$vname" in ""|"#"*) continue;; esac
         vfile="$ROOT/tests/$vsrc.cpp"; [ -f "$vfile" ] || vfile="$ROOT/tests/$vsrc.c"
         # shellcheck disable=SC2086
-        if ( cd "$ROOT" && bin/v32c++ --no-build-scripts $vflags -I . -o "out/${vname}program.c" "$vfile" > "out/${vname}program.txt" 2>&1 ); then
+        if ( cd "$ROOT" && bin/v32c++ --no-build-scripts ${V32CC_MODE:+--target=v32cc} $vflags -I . -o "out/${vname}program.c" "$vfile" > "out/${vname}program.txt" 2>&1 ); then
             variants="$variants $vname:$vsrc"
         else
             echo "FAIL (transpile) $vname -- see out/${vname}program.txt"
@@ -66,9 +102,7 @@ fi
 for c in "$OUT"/*program.c; do
     [ -e "$c" ] || continue
     n=$(basename "$c" .c)
-    if ! ( cd "$OUT" &&
-           "$BIN/compile"  "$n.c"   -o "$n.asm"  > "$n.compile.log" 2>&1 &&
-           "$BIN/assemble" "$n.asm" -o "$n.vbin" > "$n.asm.log"     2>&1 ); then
+    if ! ( cd "$OUT" && compile_and_assemble "$n" ); then
         echo "FAIL (toolchain) $n -- see out/$n.compile.log / out/$n.asm.log"
         failed=$((failed + 1))
         continue
@@ -111,6 +145,7 @@ for src in "$ROOT"/tests/*sample.cpp "$ROOT"/tests/*sample.c; do
     grep -q "^int test_errors" "$src" || continue
     num=$(basename "$src" | sed 's/sample\.c\(pp\)\{0,1\}$//')
     n="${num}program"
+    case " $SKIP_RUN " in *" $n "*) echo "skip $n (not meaningful with V32_CHECK_COMPILER=v32cc)"; continue;; esac
     if [ ! -e "$OUT/$n.v32" ]; then
         echo "FAIL (emulator) $n -- no cartridge built"
         failed=$((failed + 1))

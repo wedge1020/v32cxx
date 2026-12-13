@@ -1,4 +1,4 @@
-.TH V32TERM 3v32 "December 7, 2026" "v32c++ 20261207-release" "v32c++ Library"
+.TH V32TERM 3v32 "December 13, 2026" "v32c++ 20261213-dev" "v32c++ Library"
 .SH NAME
 v32term \- an 80\(mu24 text screen, gamepad polling and on-screen keyboard
 .SH SYNOPSIS
@@ -41,6 +41,14 @@ v32term \- an 80\(mu24 text screen, gamepad polling and on-screen keyboard
 .B "int  v32term_getkey( void );"
 .B "int  v32osk_getkey( void );"
 .BI "int  v32osk_getkey_titled( char *" title " );"
+.PP
+.BI "void v32term_kbd_attach( int " port " );"
+.B "int  v32term_kbd_port( void );"
+.B "int  v32term_kbd_connected( void );"
+.B "int  v32term_kbd_getc( void );"
+.B "int  v32term_kbd_pending( void );"
+.B "void v32term_kbd_flush( void );"
+.BI "int  v32term_kbd_down( int " code " );"
 .fi
 .SH DESCRIPTION
 .SS The screen
@@ -173,7 +181,7 @@ Programs read keys through
 .BR v32term_getkey ,
 which flushes the screen and calls
 .BR v32term_key_source .
-By default that is the on-screen keyboard; a program with its own idea
+By default that is the on-screen keyboard, or, once a v32kbd keyboard is attached and connected, the keys typed on it (a gamepad button press still opens the on-screen keyboard); a program with its own idea
 of how the gamepad should type (a game mapping buttons to commands)
 points it at its own function, and can still call
 .B v32osk_getkey
@@ -185,6 +193,34 @@ and return one character: the D-pad moves, A types the highlighted
 key, B is Escape, X Backspace, Y Space, L Shift and R Ctrl for the next
 key, and Start is Enter
 .RB ( V32KEY_ESC ", " V32KEY_BACKSPACE ", " V32KEY_ENTER ).
+.SS v32io keyboard
+.TP
+.BI v32term_kbd_attach( port )
+Read a v32io v32kbd keyboard on gamepad port 0 to 3 (usually 1);
+\-1 detaches. The keyboard is probed once a frame, from
+.B v32term_flush
+and
+.BR v32term_frame ,
+and up to 64 keys are queued.
+.TP
+.BR v32term_kbd_port ", " v32term_kbd_connected
+The attached port (\-1 for none); whether one is attached and its port connected.
+.TP
+.B v32term_kbd_getc
+The next key, or 0: a character from 32 to 255 with shift, caps lock and Ctrl applied,
+\(aq\en\(aq for Enter, 8, 9, 27 and 127 for Backspace, Tab, Escape and Delete,
+.BR V32KBD_UP ", " V32KBD_DOWN ", " V32KBD_LEFT ", " V32KBD_RIGHT
+and
+.BI V32KBD_F( n )
+for the arrows and F-keys, with
+.B V32KBD_SHIFTED
+added when shift was held.
+.TP
+.BR v32term_kbd_pending ", " v32term_kbd_flush
+How many keys are queued; drop them.
+.TP
+.BI v32term_kbd_down( code )
+Whether the key with that v32kbd code is held.
 .SH EXAMPLES
 A menu driven by the D-pad:
 .PP

@@ -131,4 +131,37 @@ extern int (*v32term_key_source)(void);
 int v32osk_getkey(void);
 int v32osk_getkey_titled(char *title);
 
+/* ---- v32kbd keyboard ------------------------------------------------------
+ * A v32io keyboard (v32kbd) on another gamepad port: a real USB keyboard
+ * through the v32io adaptor, the v32kbd device of a patched emulator, or
+ * v32sim --v32kbd. Off until a program calls v32term_kbd_attach(port);
+ * from then on it is read on every frame the terminal ends (v32pad_poll(),
+ * v32term_frame()), and the gamepad on port 0 keeps working beside it.
+ * (C++ programs can use v32::Keyboard from <v32/keyboard.hpp> instead;
+ * this is the same protocol, for the C library.)
+ *
+ * v32term_kbd_getc() returns the next key PRESS as the character it types
+ * (shift, caps lock and Ctrl applied), Enter as '\n', Escape 27,
+ * Backspace 8, Tab 9, Delete 127, a typed character the device sent
+ * (Windows-1252 / BIOS font, 32 to 255) as its code, and the keys below with no
+ * character; 0 when nothing is waiting. Releases are not reported.
+ *
+ * While a keyboard is attached and connected, the default key source
+ * (the on-screen keyboard) also takes typed keys, and only pops up when a
+ * gamepad button is pressed. */
+#define V32KBD_UP        0x101              /* arrow keys */
+#define V32KBD_DOWN      0x102
+#define V32KBD_LEFT      0x103
+#define V32KBD_RIGHT     0x104
+#define V32KBD_F(n)      (0x10F + (n))      /* F1..F12 */
+#define V32KBD_SHIFTED   0x200              /* added to the keys above with shift held */
+
+void v32term_kbd_attach(int port);          /* gamepad port 0-3 (usually 1); -1 detaches */
+int  v32term_kbd_port(void);                /* -1 when none is attached */
+int  v32term_kbd_connected(void);           /* attached, and its port connected */
+int  v32term_kbd_getc(void);
+int  v32term_kbd_pending(void);             /* key presses waiting */
+void v32term_kbd_flush(void);               /* drop them */
+int  v32term_kbd_down(int code);            /* is this key held? (v32kbd key code) */
+
 #endif /* V32TERM_H */

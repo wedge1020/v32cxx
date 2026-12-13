@@ -299,7 +299,13 @@ les (voir [Installation](#installation)).
 ## Gestion de la mémoire
 
 `new`, `new[]` et les tampons de `std::vector` utilisent le `malloc`/`free` du
-SDK sauf demande contraire. `--alloc=arena` (désactivé par défaut ; sans lui la
+SDK sauf demande contraire. Ce mode par défaut est le `new`/`delete` habituel :
+`delete` exécute le destructeur et rend le bloc à `free`, qui le fusionne avec
+les blocs libres voisins, donc un programme n'a besoin d'aucun code en plus
+pour réutiliser la mémoire. (Un `malloc` à court de place renvoie `NULL`, et
+le `new` généré ne le vérifie pas.) Avec `--compiler=v32cc`, le
+`malloc`/`free` de la bibliothèque de v32cc sert les mêmes appels.
+`--alloc=arena` (désactivé par défaut ; sans lui la
 sortie ne change pas) prend un bloc de `--heap-words=N` mots (262144 par défaut)
 au `malloc` du SDK au début de `main` -- un redémarrage de la cartouche le
 reprend donc -- et en sert toute allocation générée en avançant un pointeur. Rien
@@ -375,6 +381,17 @@ protocole pour protocole :
 | `v32/mouse.hpp` | `v32::Mouse` : un pointeur borné, le mouvement, trois boutons | `mouse.h` |
 
 Un programme inclut le ou les pilotes dont il a besoin ; chacun inclut le noyau.
+
+Les programmes C construits sur la bibliothèque C de v32c++
+(`libc/v32term.h`) ont aussi un lecteur v32kbd :
+`v32term_kbd_attach(port)` indique sur quel port de manette se trouve le
+clavier, `v32term_kbd_getc()` renvoie les caractères tapés (avec Maj, verr.
+maj. et Ctrl), Entrée, Retour arrière, Tab, Échap et Suppr, et `V32KBD_UP`
+et ses voisins pour les flèches et les touches F, et
+`v32term_kbd_down(code)` dit si une touche est enfoncée. Une fois un clavier
+attaché et branché, le `v32term_getkey` par défaut prend les touches tapées
+et n'ouvre le clavier à l'écran qu'à l'appui d'un bouton de la manette. La
+démo rogue (`demos/c/rogue`) l'utilise.
 
 ```cpp
 #include <v32/keyboard.hpp>
@@ -674,6 +691,13 @@ chemin de v32sim et la version du compilateur. Il teste d'abord le nouveau compi
 un répertoire temporaire et s'arrête avec son message s'il ne trouve pas les en-têtes du SDK
 (sous macOS, toute la vérification demande un v32sim avec les correctifs macOS : `SDL_GetBasePath` dans le shim de l'oracle, pas de `sed -i`).
 `make realcheck` lance d'abord `build-tools.sh` si `tools/vircon32/bin/BUILD-INFO` manque, et `make clean` supprime `tools/vircon32/bin`.
+`make realcheck-v32cc` fait la même vérification avec v32cc : `make test`
+avec `--target=v32cc`, puis `V32_CHECK_COMPILER=v32cc
+tools/vircon32/check.sh`, qui compile chaque programme avec `v32cc -S` et
+l'assemble avec `v32as` (tous deux depuis le `PATH`, ou `V32CC`/`V32AS` ;
+l'`assemble` officiel avec `--standard` si `v32as` manque) avant de
+l'empaqueter et de le démarrer de la même façon. `137program` (un test d'une
+particularité du compilateur officiel) y est sauté.
 `tools/vircon32/check.sh` (ce que lance
 `make realcheck` après `make test`) affiche le compilateur utilisé, **refuse un `bin/` sans
 `BUILD-INFO`** (construit par un ancien `build-tools.sh`) en demandant
@@ -728,6 +752,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--line-markers` | écrit `#line N "file.cpp"` avant chaque fonction et instruction du C, pour v32cc (voir [Débogage avec v32sim](#débogage-avec-v32sim)) |
 | `--target=vircon32`/`v32` | C Vircon32 (la valeur par défaut) |
 | `--target=standard`/`std` | C standard portable à la place |
+| `--target=v32cc` | C Vircon32 pour v32cc : le `>>` signé et les comparaisons signées restent natifs, et les opérations non signées reçoivent des conversions `(unsigned)` au lieu des appels d'aide (impliqué par `--compiler=v32cc`) |
 | `--reject-bit-fields` | fait d'un champ de bits une erreur au lieu d'un avertissement |
 | `--no-signed-shift` | imprime `>>` / `>>=` tels qu'écrits (le décalage de Vircon32 est logique ; par défaut un décalage signé est réécrit pour être arithmétique) |
 | `--no-unsigned-ops` | imprime `<`, `>`, `/`, `%` d'`unsigned` tels quels (signés sur Vircon32) |
@@ -909,6 +934,18 @@ catalogué dans [`docs/VIRCON32_QUIRKS.fr.md`](docs/VIRCON32_QUIRKS.fr.md).
 débogage), pour utiliser v32c++ comme un traducteur C++ vers C ordinaire ou
 pour vérifier la sortie avec `gcc` ; `main` y conserve son type de retour
 déclaré.
+
+`--target=v32cc` est du C Vircon32 écrit pour
+[v32cc](https://github.com/wedge1020/v32cc) plutôt que pour le compilateur
+officiel. v32cc décale déjà les `int` de façon arithmétique, et compare et
+divise les valeurs `unsigned` comme non signées ; au lieu des réécritures
+`__v32_sar`, `__v32_udiv`/`__v32_umod` et d'inversion du signe dont le
+compilateur officiel a besoin, la sortie garde le `>>` signé tel quel et met
+une conversion `(unsigned)` sur les opérandes d'un `>>`, `<`, `>`, `<=`,
+`>=`, `/` ou `%` non signé, pour que v32cc choisisse l'instruction non signée
+quel que soit le type affiché. Tout le reste est identique à
+`--target=vircon32`. `--compiler=v32cc` (ou un `V32CXX_COMPILER` commençant
+par `v32cc`) l'active sauf si un `--target` est donné.
 
 ## Démos
 

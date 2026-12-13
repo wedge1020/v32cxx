@@ -285,7 +285,12 @@ them (see [Installing](#installing)).
 ## Memory management
 
 `new`, `new[]` and the `std::vector` buffers use the SDK's `malloc`/`free`
-unless you ask otherwise. `--alloc=arena` (off by default; the output is
+unless you ask otherwise. That default is ordinary `new`/`delete`: `delete`
+runs the destructor and hands the block back to `free`, which merges it with
+free neighbours, so a program needs no extra code to reuse memory. (A
+`malloc` that runs out returns `NULL`, and the generated `new` does not check
+for it.) With `--compiler=v32cc`, v32cc's own library `malloc`/`free` serve
+the same calls. `--alloc=arena` (off by default; the output is
 unchanged without it) takes one block of `--heap-words=N` words (default
 262144) from the SDK's `malloc` at the start of `main` -- so a cartridge
 restart acquires it again -- and serves every generated allocation from it
@@ -357,6 +362,15 @@ drivers they port, protocol-for-protocol:
 | `v32/mouse.hpp` | `v32::Mouse`: a bounded pointer, movement, three buttons | `mouse.h` |
 
 A program includes the driver(s) it needs; each includes the core.
+
+C programs built on v32c++'s C library (`libc/v32term.h`) get a v32kbd
+reader too: `v32term_kbd_attach(port)` names the gamepad port the keyboard
+sits on, `v32term_kbd_getc()` returns typed characters (with shift, caps
+lock and Ctrl), Enter, Backspace, Tab, Esc and Delete, and `V32KBD_UP` and
+friends for the arrows and F-keys, and `v32term_kbd_down(code)` tells
+whether a key is held. Once one is attached and connected, the default
+`v32term_getkey` takes typed keys and opens the on-screen keyboard only when
+a gamepad button is pressed. The rogue demo (`demos/c/rogue`) uses it.
 
 ```cpp
 #include <v32/keyboard.hpp>
@@ -641,6 +655,12 @@ It first smoke-tests the new compiler from a scratch directory and stops with it
 message if it can't find its SDK headers (on macOS the whole check needs a v32sim with the macOS fixes: oracle
 shim `SDL_GetBasePath`, no `sed -i`).
 `make realcheck` runs `build-tools.sh` first when `tools/vircon32/bin/BUILD-INFO` is missing, and `make clean` removes `tools/vircon32/bin`.
+`make realcheck-v32cc` runs the same check through v32cc: `make test` with
+`--target=v32cc`, then `V32_CHECK_COMPILER=v32cc tools/vircon32/check.sh`,
+which compiles every program with `v32cc -S` and assembles it with `v32as`
+(both from `PATH`, or `V32CC`/`V32AS`; the stock `assemble` with `--standard`
+if `v32as` is missing) before packing and booting it the same way.
+`137program` (a stock-compiler quirk test) is skipped there.
 `tools/vircon32/check.sh` (what `make realcheck` runs after `make test`) prints
 the compiler it uses, **refuses a `bin/` without `BUILD-INFO`** -- one built by an
 older `build-tools.sh` -- telling you to rebuild it, and warns when
@@ -701,6 +721,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--line-markers` | write `#line N "file.cpp"` before each function and statement of the C, for v32cc (see [Debugging with v32sim](#debugging-with-v32sim)) |
 | `--target=vircon32`/`v32` | Vircon32 C (the default) |
 | `--target=standard`/`std` | portable standard C instead |
+| `--target=v32cc` | Vircon32 C for v32cc: signed `>>` and the signed compares stay native, unsigned operations get `(unsigned)` casts instead of the helper calls (implied by `--compiler=v32cc`) |
 | `--reject-bit-fields` | make a bit-field an error instead of a warning |
 | `--no-signed-shift` | print `>>` / `>>=` as written (Vircon32's shift is logical; by default a signed shift is rewritten to be arithmetic) |
 | `--no-unsigned-ops` | print `unsigned` `<`, `>`, `/`, `%` as written (signed in Vircon32) |
@@ -884,6 +905,17 @@ returns,   `&`  on   function   names,  and   the   rest  catalogued   in
 emits portable C  instead (no XML or  debug map), for using  v32c++ as an
 ordinary C++-to-C translator or checking  output with `gcc`; `main` keeps
 its declared return type there.
+
+`--target=v32cc` is Vircon32 C written for
+[v32cc](https://github.com/wedge1020/v32cc) rather than the stock compiler.
+v32cc already shifts `int` arithmetically and compares and divides
+`unsigned` values as unsigned, so instead of the `__v32_sar`,
+`__v32_udiv`/`__v32_umod` and sign-flip rewrites the stock compiler needs,
+the output keeps signed `>>` as written and puts an `(unsigned)` cast on
+the operands of an unsigned `>>`, `<`, `>`, `<=`, `>=`, `/` or `%`, so v32cc picks
+the unsigned instruction whatever type the operands print as. Everything else matches `--target=vircon32`.
+`--compiler=v32cc` (or a `V32CXX_COMPILER` starting with `v32cc`) turns it on
+unless a `--target` is given.
 
 ## Demos
 

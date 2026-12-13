@@ -7733,10 +7733,71 @@ static void v32_mark_masked_shift(AstNode *and_node) {
     }
 }
 
+/* ---- --target=v32cc: v32cc's own `>>` and unsigned operations -------------
+ *
+ * v32cc is a C compiler: its `>>` of an int is arithmetic and it has real
+ * unsigned arithmetic, so none of the rewrites below are needed -- and the
+ * ones that assume Vircon32's logical `>>` would be wrong there. `unsigned`
+ * is still printed as `int`, so an operand that C would read as unsigned
+ * is cast back to `unsigned` where it matters: the shifted value of `>>`,
+ * and both sides of `<`, `>`, `<=`, `>=`, `/` and `%` (and of `>>=`, `/=`,
+ * `%=` when the target can be written twice). v32cc then does them as C
+ * does, with no helper functions. */
+
+static AstNode *v32_to_unsigned(AstNode *e, int line) {
+    if (e == NULL) return e;
+    /* one of ours (a cast the program wrote to `unsigned` prints as `int`: it is cast again) */
+    if (e->kind == AST_CAST && e->type != NULL && e->type->kind == AST_IDENT && e->type->str1 != NULL &&
+        strcmp(e->type->str1, "unsigned") == 0)
+        return e;
+    AstNode *c = ast_new(AST_CAST, line);
+    c->type = ast_ident("unsigned", line);
+    c->type->is_unsigned = 1;
+    c->a = e;
+    return c;
+}
+
+static void v32cc_native_ops(AstNode **slot, AstNode *cls, LocalVarType *locals) {
+    AstNode *n = *slot;
+    if (n == NULL || n->str1 == NULL) return;
+    int line = n->line;
+    const char *op = n->str1;
+    if (n->kind == AST_BINOP) {
+        if (strcmp(op, ">>") == 0) {
+            if (n->is_unsigned) return;                       /* masked: either shift is right */
+            if (v32_expr_unsigned(n->a, cls, locals)) n->a = v32_to_unsigned(n->a, line);
+            return;
+        }
+        int is_cmp = !strcmp(op, "<") || !strcmp(op, ">") || !strcmp(op, "<=") || !strcmp(op, ">=");
+        int is_div = !strcmp(op, "/") || !strcmp(op, "%");
+        if (!is_cmp && !is_div) return;
+        if (!v32_expr_unsigned(n->a, cls, locals) && !v32_expr_unsigned(n->b, cls, locals)) return;
+        if (is_div && v32_expr_nonneg(n->a) && v32_expr_nonneg(n->b)) return;
+        n->a = v32_to_unsigned(n->a, line);
+        n->b = v32_to_unsigned(n->b, line);
+        return;
+    }
+    if (n->kind == AST_ASSIGN && (!strcmp(op, ">>=") || !strcmp(op, "/=") || !strcmp(op, "%="))) {
+        int shift = op[0] == '>';
+        if (!v32_expr_unsigned(n->a, cls, locals) && (shift || !v32_expr_unsigned(n->b, cls, locals))) return;
+        if (!v32_shift_cheap(n->a, 0)) {
+            lower_note(line, "unsigned `%s` on a target with side effects: left to v32cc as a signed operation", op);
+            return;
+        }
+        char bop[3] = { op[0], shift ? op[1] : 0, 0 };
+        AstNode *lhs = v32_to_unsigned(ast_clone_expr(n->a), line);
+        AstNode *rhs = shift ? n->b : v32_to_unsigned(n->b, line);
+        free(n->str1);
+        n->str1 = strdup("=");
+        n->b = v32_bin(bop, lhs, rhs, line);
+    }
+}
+
 /* Rewrites `*slot` (a `>>` BINOP, or a `>>=` ASSIGN) when it shifts a
  * signed value. */
 static void v32_signed_shift(AstNode **slot, AstNode *cls, LocalVarType *locals) {
     AstNode *n = *slot;
+    if (g_v32cc_ops) { v32cc_native_ops(slot, cls, locals); return; }
     if (!g_signed_shift || n == NULL || n->str1 == NULL) return;
     int compound = (n->kind == AST_ASSIGN && strcmp(n->str1, ">>=") == 0);
     if (!compound && !(n->kind == AST_BINOP && strcmp(n->str1, ">>") == 0)) return;
@@ -7837,6 +7898,7 @@ static AstNode *v32_make_udivmod(const char *op, AstNode *a, AstNode *b, int lin
 
 static void v32_unsigned_ops(AstNode **slot, AstNode *cls, LocalVarType *locals) {
     AstNode *n = *slot;
+    if (g_v32cc_ops) return;                 /* done by v32cc_native_ops */
     if (!g_unsigned_ops || n == NULL || n->str1 == NULL) return;
     int line = n->line;
     if (n->kind == AST_BINOP) {

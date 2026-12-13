@@ -1,6 +1,33 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261213-dev
+
+- **`--target=v32cc`: Vircon32 C written for v32cc** (`src/main.c`, `src/lower.c`, `inc/driver.h`). v32cc shifts `int`
+  arithmetically and compares and divides `unsigned` as unsigned, so this target drops the `__v32_sar`,
+  `__v32_udiv`/`__v32_umod` and sign-flip rewrites the stock compiler needs and puts an `(unsigned)` cast on the operands
+  of an unsigned `>>`, `<`, `>`, `<=`, `>=`, `/` or `%` instead; `>>=`, `/=` and `%=` on an unsigned target become
+  `x = (unsigned)x op y`. Everything else is `--target=vircon32`. `--compiler=v32cc` (or a `V32CXX_COMPILER` starting
+  with `v32cc`) implies it unless a `--target` is given. Before this, two self-checks failed through v32cc (138, 167).
+- **`make realcheck-v32cc`**: `make test` with `--target=v32cc`, then `V32_CHECK_COMPILER=v32cc
+  tools/vircon32/check.sh`, which compiles every program with `v32cc -S` and assembles it with `v32as` (`V32CC`,
+  `V32AS`; the stock `assemble --standard` when `v32as` is missing) before packing and booting it as `make realcheck`
+  does. `137program`, a stock-compiler quirk test, is skipped there.
+- **A v32io v32kbd keyboard in the C library** (`libc/v32term.h`, `libc/v32term.c`): `v32term_kbd_attach`,
+  `v32term_kbd_port`, `v32term_kbd_connected`, `v32term_kbd_getc`, `v32term_kbd_pending`, `v32term_kbd_flush`,
+  `v32term_kbd_down`, and `V32KBD_UP`/`DOWN`/`LEFT`/`RIGHT`, `V32KBD_F(n)`, `V32KBD_SHIFTED`. It probes once a frame from
+  `v32term_flush`/`v32term_frame`, queues 64 keys and follows codepage prefixes. With a keyboard attached and connected,
+  the default `v32term_key_source` takes typed keys and opens the on-screen keyboard only on a gamepad press;
+  `v32_exit`'s prompt also takes Enter. Nothing changes for a program that never attaches one.
+- **The rogue demo plays from a keyboard** (`demos/c/rogue`): Rogue's own commands typed directly, arrows move (shift
+  runs), menus take arrows, Enter, Esc and the listed letters, text prompts take typed text, and the title screen,
+  instructions (a new KEYBOARD page) and save slots work from the keyboard. The gamepad works as before, alone or
+  mixed. Port 1 by default, `make KBD_PORT=N` for another; `make kbdcheck` plays four scripted v32sim sessions
+  (`tests/keyboard.cmd`, `keyboard-save.cmd`, `gamepad.cmd`, `mixed.cmd`).
+- Docs: README (memory management now says plainly that the default `new`/`delete` frees through `malloc`/`free`;
+  `--target=v32cc`; `make realcheck-v32cc`; the C keyboard reader), `docs/V32IO.md`, `docs/C_INPUT.md`,
+  `docs/AGENTS.md`, `v32c++(1)`, `v32term(3v32)`, with es/fr.
+
 ## 20261205-dev
 
 - **Fix: a `const` pointer is printed `T * const`, not `const T *`** (`src/codegen.c`). `std::vector<T *>::push_back(const T_elem &)` became `const struct Node * *`, a pointer to a pointer to *const* Node, so the call with a `struct Node **` failed with `-Wincompatible-pointer-types`: a warning in gcc 13, an error from gcc 14 (the `make test` run of `182sample --alloc=gc` on the release runner). It is now `struct Node * const *`. The Vircon32 target gets no `const` there. `tests/std_run.sh` compiles with `-Werror=incompatible-pointer-types` and `-Werror=implicit-function-declaration` now, so an older gcc catches the same thing.

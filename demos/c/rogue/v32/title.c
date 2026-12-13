@@ -17,6 +17,15 @@
 
 void rogue_exit(int status);
 
+/*
+ * The gamepad port read for a v32kbd keyboard (v32io): 0 to 3, the
+ * console's gamepads 1 to 4. Gamepad 2 by default, next to the gamepad
+ * that plays; `make KBD_PORT=n` picks another, and -1 turns it off.
+ */
+#ifndef ROGUE_KBD_PORT
+#define ROGUE_KBD_PORT	1
+#endif
+
 #define TITLE_NEW	0
 #define TITLE_RESUME	1
 #define TITLE_SCORES	2
@@ -151,9 +160,23 @@ title_card_line(int y)
     title_center(y, text, V32TERM_INK(ink));
 }
 
+/*
+ * title_keyboard_line:
+ *	Say so when a keyboard is connected (nothing otherwise: most
+ *	players have none, and need not hear about it).
+ */
+static void
+title_keyboard_line(int y)
+{
+    v32term_fill(y, 0, 1, V32TERM_COLS, ' ');
+    if (v32term_kbd_connected())
+	title_center(y, "Keyboard connected: type Rogue's commands, or use the gamepad",
+	    V32TERM_INK(V32INK_GREEN));
+}
+
 /* ---- instructions -------------------------------------------------------------- */
 
-#define HELP_PAGES	3
+#define HELP_PAGES	4
 #define HELP_LINES	16
 
 static char *title_help[HELP_PAGES][HELP_LINES] = {
@@ -194,6 +217,24 @@ static char *title_help[HELP_PAGES][HELP_LINES] = {
 	"In menus: up and down, A picks, B cancels.",
     },
     {
+	"KEYBOARD",
+	"",
+	"A v32io keyboard (v32kbd) on gamepad port 2 plays Rogue the way",
+	"it is played on a terminal: every command is its own key, and",
+	"the gamepad keeps working beside it.",
+	"",
+	"    h j k l y u b n    move (shifted: run)",
+	"    arrow keys         move (with shift: run)",
+	"    s  search    i  inventory    >  <  stairs    .  rest",
+	"    e q r w W T P R t z d     eat, quaff, read, wield...",
+	"    ?  every command    S  save and stop    Q  quit",
+	"",
+	"In menus: the arrows choose, Enter picks, Escape cancels, and the",
+	"key Rogue asked for (a pack letter, y or n) answers at once.",
+	"Questions that want text are typed on the keyboard; a gamepad",
+	"button brings up the on-screen keyboard instead.",
+    },
+    {
 	"SAVING",
 	"",
 	"Y, then \"Save the game and stop\", writes the game to one of",
@@ -216,7 +257,7 @@ static char *title_help[HELP_PAGES][HELP_LINES] = {
 static void
 title_instructions()
 {
-    int page = 0, i;
+    int page = 0, i, key;
     char footer[V32TERM_COLS + 1];
 
     for (;;)
@@ -227,22 +268,24 @@ title_instructions()
 	for (i = 0; i < HELP_LINES; i++)
 	    v32term_text(2 + i, 7, title_help[page][i],
 		V32TERM_INK(i == 0 ? V32INK_YELLOW : V32INK_WHITE));
-	sprintf(footer, "Page %d of %d      A or right: next      left: back      B: title screen",
+	sprintf(footer, "Page %d of %d     A or right: next     left: back     B or Esc: title screen",
 	    page + 1, HELP_PAGES);
 	title_center(V32TERM_ROWS - 1, footer, V32TERM_INK(V32INK_CYAN));
 	for (;;)
 	{
 	    v32pad_poll();
-	    if (v32pad_hit(V32PAD_B) || v32pad_hit(V32PAD_START))
+	    key = v32term_kbd_getc();
+	    if (v32pad_hit(V32PAD_B) || v32pad_hit(V32PAD_START) || key == ESCAPE)
 		return;
-	    if (v32pad_hit(V32PAD_A) || v32pad_hit(V32PAD_RIGHT))
+	    if (v32pad_hit(V32PAD_A) || v32pad_hit(V32PAD_RIGHT)
+		|| (key & ~V32KBD_SHIFTED) == V32KBD_RIGHT || key == '\n' || key == ' ')
 	    {
 		if (page == HELP_PAGES - 1)
 		    return;
 		page++;
 		break;
 	    }
-	    if (v32pad_hit(V32PAD_LEFT) && page > 0)
+	    if ((v32pad_hit(V32PAD_LEFT) || (key & ~V32KBD_SHIFTED) == V32KBD_LEFT) && page > 0)
 	    {
 		page--;
 		break;
@@ -269,13 +312,13 @@ static int
 title_pick_slot()
 {
     static char label[V32TERM_COLS + 1];
-    int slot, sel = -1, attr;
+    int slot, sel = -1, attr, key;
 
     for (slot = SAVE_SLOTS - 1; slot >= 0; slot--)
 	if (save_slot_used(slot))
 	    sel = slot;
     v32term_fill(MENU_TOP - 1, 0, TITLE_ITEMS + 2, V32TERM_COLS, ' ');
-    title_center(V32TERM_ROWS - 1, "Up / down: choose        A: resume        B: back",
+    title_center(V32TERM_ROWS - 1, "Up / down: choose     A or Enter: resume     B or Esc: back",
 	V32TERM_INK(V32INK_CYAN));
     for (;;)
     {
@@ -291,17 +334,18 @@ title_pick_slot()
 	    v32term_text(MENU_TOP + slot, SLOT_LEFT + 2, label, attr);
 	}
 	v32pad_poll();
-	if (v32pad_hit(V32PAD_UP))
+	key = v32term_kbd_getc() & ~V32KBD_SHIFTED;
+	if (v32pad_hit(V32PAD_UP) || key == V32KBD_UP)
 	    do
 		sel = (sel + SAVE_SLOTS - 1) % SAVE_SLOTS;
 	    while (!save_slot_used(sel));
-	if (v32pad_hit(V32PAD_DOWN))
+	if (v32pad_hit(V32PAD_DOWN) || key == V32KBD_DOWN)
 	    do
 		sel = (sel + 1) % SAVE_SLOTS;
 	    while (!save_slot_used(sel));
-	if (v32pad_hit(V32PAD_B))
+	if (v32pad_hit(V32PAD_B) || key == ESCAPE)
 	    return -1;
-	if (v32pad_hit(V32PAD_A) || v32pad_hit(V32PAD_START))
+	if (v32pad_hit(V32PAD_A) || v32pad_hit(V32PAD_START) || key == '\n')
 	    return sel;
 	if (!save_slot_used(sel))
 	    sel = -1;			/* the card was taken out */
@@ -315,7 +359,7 @@ title_pick_slot()
 static int
 title_menu()
 {
-    int sel, i, attr;
+    int sel, i, attr, key;
     bool have_save;
     bool redraw = TRUE;
 
@@ -330,7 +374,7 @@ title_menu()
 	    title_center(12, "Exploring the Dungeons of Doom", V32TERM_INK(V32INK_WHITE));
 	    title_center(V32TERM_ROWS - 3, "Rogue 5.4.4  (C) 1980-1985, 1999 M. Toy, K. Arnold, G. Wichman",
 		V32TERM_INK(V32INK_GRAY));
-	    title_center(V32TERM_ROWS - 1, "Up / down: choose        A or START: select",
+	    title_center(V32TERM_ROWS - 1, "Up / down: choose        A, START or Enter: select",
 		V32TERM_INK(V32INK_CYAN));
 	    redraw = FALSE;
 	}
@@ -346,18 +390,21 @@ title_menu()
 	}
 	title_card_line(V32TERM_ROWS - 5);
 
+	title_keyboard_line(V32TERM_ROWS - 4);
+
 	v32pad_poll();
-	if (v32pad_hit(V32PAD_UP))
+	key = v32term_kbd_getc() & ~V32KBD_SHIFTED;
+	if (v32pad_hit(V32PAD_UP) || key == V32KBD_UP)
 	    do
 		sel = (sel + TITLE_ITEMS - 1) % TITLE_ITEMS;
 	    while (sel == TITLE_RESUME && !have_save);
-	if (v32pad_hit(V32PAD_DOWN))
+	if (v32pad_hit(V32PAD_DOWN) || key == V32KBD_DOWN)
 	    do
 		sel = (sel + 1) % TITLE_ITEMS;
 	    while (sel == TITLE_RESUME && !have_save);
 	if (sel == TITLE_RESUME && !have_save)
 	    sel = TITLE_NEW;		/* the card was taken out */
-	if (v32pad_hit(V32PAD_A) || v32pad_hit(V32PAD_START))
+	if (v32pad_hit(V32PAD_A) || v32pad_hit(V32PAD_START) || key == '\n')
 	{
 	    if (sel == TITLE_RESUME)
 	    {
@@ -390,9 +437,10 @@ v32_main_args(int *argc, char **argv)
     v32file_signature = "ROGUE 5.4.4";
     v32term_init();
     v32term_key_source = rogue_pad_getkey;
+    v32term_kbd_attach(ROGUE_KBD_PORT);
     curses_ink_hook = rogue_ink;
     v32_exit_hook = rogue_exit;
-    v32_exit_prompt = "\n[Press START for the title screen]";
+    v32_exit_prompt = "\n[Press START (or Enter) for the title screen]";
     title_adopt_old_card();
     save_adopt_old();
 
