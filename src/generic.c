@@ -346,8 +346,9 @@ static void write_instance(FILE *out, const Instance *inst) {
         if      (strncmp(p, "@NAME@", 6) == 0) { fputs(inst->name, out);      p += 6; }
         else if (strncmp(p, "@T@", 3) == 0)    { fputs(elem, out);            p += 3; }
         else if (strncmp(p, "@N@", 3) == 0)    { fputs(inst->len_text, out);  p += 3; }
-        /* the allocation hook: malloc/free, or the arena's / the collector's (--alloc=arena, --alloc=gc) */
-        else if (strncmp(p, "@ALLOC@", 7) == 0) { fputs(V32_ALLOC_HOOK ? "__v32_alloc" : "malloc", out); p += 7; }
+        /* the allocation hook: malloc/free (malloc checked through __v32_new_alloc unless --no-new-check), or the
+         * arena's / the collector's (--alloc=arena, --alloc=gc) */
+        else if (strncmp(p, "@ALLOC@", 7) == 0) { fputs(V32_ALLOC_HOOK ? "__v32_alloc" : g_new_check ? "__v32_new_alloc" : "malloc", out); p += 7; }
         else if (strncmp(p, "@FREE@", 6) == 0)  { fputs(V32_ALLOC_HOOK ? "__v32_release" : "free", out); p += 6; }
         else                                   { fputc(*p, out);              p++;    }
     }

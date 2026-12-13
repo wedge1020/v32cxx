@@ -115,8 +115,11 @@ temporary (`abi_expr`, `(tmp = call(), &tmp)`); `--target=standard` still prints
 
 ## Memory management (`--alloc=arena`, `--alloc=gc`)
 
-Every generated allocation goes through one hook: `malloc`/`free` by default (the output is then
-what it was before the flag existed), `__v32_alloc(units)` / `__v32_release(ptr)` with `--alloc=arena`
+Every generated allocation goes through one hook: by default `__v32_new_alloc`/`free`
+(`new_alloc_fn()`, `emit_new_check_runtime`: malloc, stopping with OUT OF MEMORY (new) on NULL, size
+floored at 1 because the SDK's malloc(0) is NULL; kept only when a helper or a vector calls it, and then
+video.h/stdio.h comes with it), plain `malloc`/`free` with `--no-new-check` (`g_new_check`; the output
+before 20261213-dev), `__v32_alloc(units)` / `__v32_release(ptr)` with `--alloc=arena`
 (`g_alloc_arena`, `g_heap_words`; `--heap-words=N`, default 262144). Where it lives:
 `codegen.c` (`emit_obj_alloc`, `emit_array_new_runtime_class`, `emit_array_delete_runtime`,
 `emit_arena_runtime`: bump allocator over one SDK `malloc` block, a 4-word destructor record

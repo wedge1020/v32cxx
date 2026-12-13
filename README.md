@@ -287,9 +287,11 @@ them (see [Installing](#installing)).
 `new`, `new[]` and the `std::vector` buffers use the SDK's `malloc`/`free`
 unless you ask otherwise. That default is ordinary `new`/`delete`: `delete`
 runs the destructor and hands the block back to `free`, which merges it with
-free neighbours, so a program needs no extra code to reuse memory. (A
-`malloc` that runs out returns `NULL`, and the generated `new` does not check
-for it.) With `--compiler=v32cc`, v32cc's own library `malloc`/`free` serve
+free neighbours, so a program needs no extra code to reuse memory. If `malloc`
+finds no memory, `new` (and a `std::vector` growing its buffer) stops the
+program with "OUT OF MEMORY (new)" on the screen, or a message on stderr in
+standard C, instead of handing back `NULL`; `new T[0]` still gives a valid
+pointer. `--no-new-check` calls `malloc` directly, as before 20261213-dev. With `--compiler=v32cc`, v32cc's own library `malloc`/`free` serve
 the same calls. `--alloc=arena` (off by default; the output is
 unchanged without it) takes one block of `--heap-words=N` words (default
 262144) from the SDK's `malloc` at the start of `main` -- so a cartridge
@@ -727,7 +729,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--no-unsigned-ops` | print `unsigned` `<`, `>`, `/`, `%` as written (signed in Vircon32) |
 | `--warn-error[=kind,...]` | make v32c++'s own warnings errors (no output file, exit 1); `--list-warnings` lists the kinds |
 | `--yield-points[=N]` | insert `if (get_cycle_counter() > N) yield();` at function entry, loops and labels (`--yield-func=`, `--yield-counter=`; `__attribute__((no_yield))` opts out) |
-| `--alloc=malloc\|arena\|gc`, `--heap-words=N`, `--gc-threshold=N` | where `new`/`new[]`/`std::vector` memory comes from: the SDK's malloc (default), an arena released in bulk, or a conservative mark-sweep garbage collector (`<v32/memory.hpp>`); the heap's size in words, and the words allocated between collections |
+| `--alloc=malloc\|arena\|gc`, `--no-new-check`, `--heap-words=N`, `--gc-threshold=N` | where `new`/`new[]`/`std::vector` memory comes from: the SDK's malloc (default; a `new` that finds no memory stops with a message, `--no-new-check` turns that off), an arena released in bulk, or a conservative mark-sweep garbage collector (`<v32/memory.hpp>`); the heap's size in words, and the words allocated between collections |
 | `--rename old=new` | rename a function/variable program-wide (SDK name clashes) |
 | `--assembler=CMD`, `--assembler-style=stock\|v32as` | assembler named in the generated Make.sh / Make.bat (default: `$V32CXX_ASSEMBLER`, else config.h `V32CXX_ASSEMBLER`, else `assemble`, or `v32as` when `--compiler` is `v32cc`); a name starting with `v32as` is driven with `-B -c` / `-B -b` |
 | `--mklib lib.v32a` | write a library index over the source files given (see `docs/C_INPUT.md`, *Libraries*) |

@@ -296,8 +296,11 @@ siendo invocable junto a ellos.
 salvo que se pida otra cosa. Ese modo por defecto es el `new`/`delete` de
 siempre: `delete` ejecuta el destructor y devuelve el bloque a `free`, que lo
 une con los bloques libres vecinos, así que un programa no necesita código
-extra para reutilizar memoria. (Un `malloc` sin espacio devuelve `NULL`, y el
-`new` generado no lo comprueba.) Con `--compiler=v32cc`, el `malloc`/`free`
+extra para reutilizar memoria. Si `malloc` no
+encuentra memoria, `new` (y un `std::vector` que hace crecer su búfer) detiene
+el programa con "OUT OF MEMORY (new)" en pantalla, o un mensaje en stderr en C
+estándar, en vez de devolver `NULL`; `new T[0]` sigue dando un puntero válido.
+`--no-new-check` llama a `malloc` directamente, como antes de 20261213-dev. Con `--compiler=v32cc`, el `malloc`/`free`
 de la biblioteca de v32cc atiende las mismas llamadas. `--alloc=arena` (desactivado por defecto; sin él
 la salida no cambia) toma un bloque de `--heap-words=N` palabras (por defecto
 262144) del `malloc` del SDK al comienzo de `main` -- así que un reinicio del
@@ -749,7 +752,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--no-signed-shift` | imprime `>>` / `>>=` tal como están escritos (el desplazamiento de Vircon32 es lógico; por defecto un desplazamiento con signo se reescribe para que sea aritmético) |
 | `--no-unsigned-ops` | imprime `<`, `>`, `/`, `%` de `unsigned` tal cual (con signo en Vircon32) |
 | `--warn-error[=tipo,...]` | convierte las advertencias de v32c++ en errores (sin archivo de salida, estado 1); `--list-warnings` lista los tipos |
-| `--alloc=malloc\|arena\|gc`, `--heap-words=N`, `--gc-threshold=N` | de dónde sale la memoria de `new`/`new[]`/`std::vector`: el malloc del SDK (por defecto), una arena que se libera de golpe o un recolector de basura conservador de marcado y barrido (`<v32/memory.hpp>`); el tamaño del montón en palabras y las palabras asignadas entre recolecciones |
+| `--alloc=malloc\|arena\|gc`, `--no-new-check`, `--heap-words=N`, `--gc-threshold=N` | de dónde sale la memoria de `new`/`new[]`/`std::vector`: el malloc del SDK (por defecto; un `new` sin memoria se detiene con un mensaje, `--no-new-check` lo desactiva), una arena que se libera de golpe o un recolector de basura conservador de marcado y barrido (`<v32/memory.hpp>`); el tamaño del montón en palabras y las palabras asignadas entre recolecciones |
 | `--yield-points[=N]` | inserta `if (get_cycle_counter() > N) yield();` en funciones, bucles y etiquetas (`--yield-func=`, `--yield-counter=`; `__attribute__((no_yield))` lo evita) |
 | `--rename viejo=nuevo` | renombra una función/variable en todo el programa (choques con el SDK) |
 | `--assembler=CMD`, `--assembler-style=stock\|v32as` | ensamblador que nombran Make.sh / Make.bat (por defecto `$V32CXX_ASSEMBLER`, luego `V32CXX_ASSEMBLER` de config.h, luego `assemble`, o `v32as` si `--compiler` es `v32cc`); un nombre que empiece por `v32as` se invoca con `-B -c` / `-B -b` |

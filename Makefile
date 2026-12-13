@@ -584,6 +584,13 @@ test: all | $(OUT_DIR)
 	sh tests/std_run.sh $(BIN) 181sample --alloc=arena -I .
 	$(TBIN)  -vvv --alloc=arena -I . -o out/181string.c tests/181string.cpp 1> out/181string.txt 2>&1
 	sh tests/arena_full.sh $(BIN)
+	sh tests/new_full.sh $(BIN)
+	$(TBIN) -I . -o out/219new.c tests/219full.cpp 1> out/219new.txt 2>&1
+	grep -q '__v32_new_alloc(sizeof(Blob))' out/219new.c
+	grep -q 'OUT OF MEMORY (new)' out/219new.c
+	$(TBIN) --no-new-check -I . -o out/219plain.c tests/219full.cpp 1> out/219plain.txt 2>&1
+	! grep -q '__v32_new' out/219plain.c
+	grep -q 'malloc(sizeof(Blob))' out/219plain.c
 	! $(TBIN) -I . -o out/181bad.c tests/181sample.cpp 1> out/181bad.txt 2>&1
 	grep -q 'needs --alloc=arena' out/181bad.txt
 	$(TBIN)  -vvv --alloc=arena --heap-words=1000 -o out/181words.c tests/181full.cpp -I . 1> out/181words.txt 2>&1

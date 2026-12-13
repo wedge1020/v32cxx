@@ -153,6 +153,7 @@ extern int g_alloc_gc;          /* --alloc=gc (conservative mark-sweep; shares t
 extern int g_gc_threshold;      /* --gc-threshold=N words allocated between collections (0: heap/4) */
 /* new/new[]/vector buffers go through __v32_alloc/__v32_release (arena or gc) */
 #define V32_ALLOC_HOOK (g_alloc_arena || g_alloc_gc)
+extern int g_new_check;         /* --alloc=malloc: `new` stops with a message when malloc returns NULL (--no-new-check: off) */
 extern int g_silence_unused;     /* --silence-unused-args: see codegen.c */
 
 /*

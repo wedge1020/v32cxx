@@ -64,6 +64,7 @@ int g_silence_unused = 0;      /* set by --silence-unused-args */
 int g_alloc_arena = 0;         /* --alloc=arena: new/new[]/vector buffers come from an arena */
 int g_heap_words = 262144;     /* --heap-words=N: the arena's size, in words */
 int g_alloc_gc = 0;            /* --alloc=gc: the same hook, over a conservative mark-sweep heap */
+int g_new_check = 1;           /* --alloc=malloc: `new` checks malloc's result (--no-new-check: plain malloc) */
 int g_gc_threshold = 0;        /* --gc-threshold=N: words allocated between collections (0: a quarter of the heap) */
 CartResourceList g_cart_textures = {NULL, 0, 0};
 CartResourceList g_cart_sounds = {NULL, 0, 0};
@@ -105,7 +106,7 @@ static char *invoked_name(const char *argv0) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--build-scripts[=sh,bat,make]] [--build-script-dir=DIR] [-MD] [-MF file] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|v32cc|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
+    fprintf(stderr, "usage: %s [-o output.c] [-c] [-v[v[v]]] [-I dir] [-D name[=value]] [-U name] [-x] [--xml-preserve-paths] [--no-build-scripts] [--build-scripts[=sh,bat,make]] [--build-script-dir=DIR] [-MD] [-MF file] [--title-opt=TEXT] [--no-diff-opt-title] [-b] [-g] [--target=vircon32|v32cc|standard] [--reject-bit-fields] [--no-signed-shift] [--no-unsigned-ops] [--yield-points[=N]] [--rename old=new] [--assembler=CMD] [--assembler-style=stock|v32as] [--compiler=CMD] [--compiler-style=stock|v32cc] [--compiler-opt=OPT] [--assembler-opt=OPT] [--yield-func=NAME] [--yield-counter=NAME] [--silence-unused-args] [--alloc=malloc|arena|gc] [--no-new-check] [--heap-words=N] [--gc-threshold=N] [--allow-undefined] [--warn-error[=kind,...]] [--list-warnings] [-L dir] [-lname] [--mklib lib.v32a] [--no-inline-containers] [--version] <input.cpp> [more inputs] [lib.v32a ...]\n", prog_name);
     fprintf(stderr, "  -o output.c   write generated Vircon32 C to this file (default:\n"
                      "                <input> with its extension replaced by .c)\n");
     fprintf(stderr,  "  --no-signed-shift\n"
@@ -133,7 +134,8 @@ static void print_usage(const char *prog_name) {
                      "                when no such value occurs and the code costs too much\n");
     fprintf(stderr,  "  --alloc=malloc|arena|gc\n"
                      "                where new, new[] and std::vector buffers come from:\n"
-                     "                the SDK's malloc/free (default, output unchanged),\n"
+                     "                the SDK's malloc/free (default; a new that finds no\n"
+                     "                memory stops with OUT OF MEMORY, see --no-new-check),\n"
                      "                an arena (<v32/memory.hpp>: arena_mark/arena_release/\n"
                      "                arena_reset/arena_used/arena_free; delete runs the\n"
                      "                destructor only, releasing an arena runs the\n"
@@ -141,6 +143,9 @@ static void print_usage(const char *prog_name) {
                      "                conservative mark-sweep garbage collector (gc_collect/\n"
                      "                gc_used/gc_free/gc_collections; delete frees at once,\n"
                      "                collected objects get no destructor)\n"
+                     "  --no-new-check\n"
+                     "                with --alloc=malloc, call malloc directly from new\n"
+                     "                (as before 20261213): a failed new gives NULL, unchecked\n"
                      "  --heap-words=N\n"
                      "                size of the arena or gc heap, taken from the SDK's\n"
                      "                malloc at the start of main (default 262144 words)\n"
@@ -580,6 +585,7 @@ int  main (int  argc, char **argv)
         { "mklib", required_argument, 0, 0x102 },
         { "alloc", required_argument, 0, 0x10f },
         { "heap-words", required_argument, 0, 0x110 },
+        { "no-new-check", no_argument, 0, 0x116 },
         { "gc-threshold", required_argument, 0, 0x111 },
         { 0,         0,                 0, 0   }
     };
@@ -789,6 +795,9 @@ int  main (int  argc, char **argv)
                 if (strcmp(optarg, "arena") == 0) g_alloc_arena = 1;
                 else if (strcmp(optarg, "gc") == 0) g_alloc_gc = 1;
                 else if (strcmp(optarg, "malloc") != 0) { fprintf(stderr, "error: --alloc is malloc, arena or gc\n"); return 2; }
+                break;
+            case 0x116:
+                g_new_check = 0;
                 break;
             case 0x111:
                 g_gc_threshold = atoi(optarg);

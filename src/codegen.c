@@ -2477,10 +2477,32 @@ static const char *dtor_mangled_name(const AstNode *dtor) {
     return (info != NULL) ? info->mangled_name : dtor->str1;
 }
 
-/* `malloc(sizeof(T))`, or the arena's call for one object of the class */
+/* The allocator the `new` helpers call: the --alloc hook, else (--alloc=malloc) __v32_new_alloc, which stops
+ * with OUT OF MEMORY when malloc returns NULL, or plain malloc with --no-new-check. std::vector buffers
+ * (generic.c's @ALLOC@) call the same one. */
+static const char *new_alloc_fn(void) {
+    if (V32_ALLOC_HOOK) return "__v32_alloc";
+    return g_new_check ? "__v32_new_alloc" : "malloc";
+}
+
+static void emit_alloc_fatal(FILE *out, const char *fname, const char *std_text, const char *screen_text,
+                             const char *screen_hint);
+
+/* --alloc=malloc's checked allocator. Rendered with the helpers (render_helpers), and kept only when a kept
+ * `new` helper or the program (a std::vector's buffer) calls it, so a program without either gets neither
+ * function nor video.h. */
+static void emit_new_check_runtime(FILE *out) {
+    if (V32_ALLOC_HOOK || !g_new_check) return;
+    emit_alloc_fatal(out, "__v32_new_fatal", "new: malloc found no memory", "OUT OF MEMORY (new)", NULL);
+    /* n < 1: `new T[0]` must still give a valid pointer, and the SDK's malloc(0) gives NULL */
+    fprintf(out, "void *__v32_new_alloc(int n)\n{\n    void *p;\n    if (n < 1) n = 1;\n    p = malloc(n);\n"
+                 "    if (p == NULL) __v32_new_fatal();\n    return p;\n}\n\n\n");
+}
+
+/* `malloc(sizeof(T))` (checked: __v32_new_alloc), or the arena's call for one object of the class */
 static void emit_obj_alloc(FILE *out, const AstNode *cd) {
     if (!V32_ALLOC_HOOK) {
-        fprintf(out, "malloc(sizeof(");
+        fprintf(out, "%s(sizeof(", new_alloc_fn());
         print_class_type_name(out, cd->str1);
         fprintf(out, "))");
         return;
@@ -2492,15 +2514,16 @@ static void emit_obj_alloc(FILE *out, const AstNode *cd) {
 }
 
 /* out of space: say so on the screen (stderr in standard C) and stop; shared by the arena and the gc */
-static void emit_alloc_fatal(FILE *out, const char *fname, const char *std_text, const char *screen_text) {
+static void emit_alloc_fatal(FILE *out, const char *fname, const char *std_text, const char *screen_text,
+                             const char *screen_hint) {
     fprintf(out, "void %s(void)\n{\n", fname);
     if (g_target == TARGET_STANDARD) {
         fprintf(out, "    fputs(\"v32c++: out of memory (%s)\\n\", stderr);\n    exit(1);\n", std_text);
     } else {
         fprintf(out, "    clear_screen(color_black);\n    select_texture(-1);\n"
-                     "    print_at(8, 8, \"%s\");\n"
-                     "    print_at(8, 24, \"See --heap-words\");\n"
-                     "    asm {\n        \"wait\"\n        \"hlt\"\n    }\n", screen_text);
+                     "    print_at(8, 8, \"%s\");\n", screen_text);
+        if (screen_hint != NULL) fprintf(out, "    print_at(8, 24, \"%s\");\n", screen_hint);
+        fprintf(out, "    asm {\n        \"wait\"\n        \"hlt\"\n    }\n");
     }
     fprintf(out, "}\n\n\n");
 }
@@ -2512,7 +2535,7 @@ static void emit_arena_runtime(FILE *out, const AstList *decls) {
     fprintf(out, "char *__v32_arena_base = NULL;\nint __v32_arena_size = 0;\nint __v32_arena_top = 0;\nint __v32_arena_rec = -1;\n\n\n");
 
     /* out of space: say so on the screen (stderr in standard C) and stop */
-    emit_alloc_fatal(out, "__v32_arena_fatal", "--alloc=arena heap is full", "OUT OF MEMORY (arena full)");
+    emit_alloc_fatal(out, "__v32_arena_fatal", "--alloc=arena heap is full", "OUT OF MEMORY (arena full)", "See --heap-words");
 
     fprintf(out, "void __v32_arena_init(void)\n{\n"
                  "    __v32_arena_size = %d * sizeof(int);\n"
@@ -3115,7 +3138,7 @@ static void emit_gc_runtime(FILE *out, const AstList *decls) {
                      "typedef intptr_t __v32_gc_word;\n#endif\n"
                      "#if defined(__GLIBC__)\nextern void *__libc_stack_end;\n#endif\n");
     }
-    emit_alloc_fatal(out, "__v32_gc_fatal", "--alloc=gc heap is full", "OUT OF MEMORY (gc heap full)");
+    emit_alloc_fatal(out, "__v32_gc_fatal", "--alloc=gc heap is full", "OUT OF MEMORY (gc heap full)", "See --heap-words");
     gc_emit_template(out, gc_runtime_tpl, names, values);
     fprintf(out, "\n\n/* the roots: every file-scope variable that can hold a pointer */\n"
                  "void __v32_gc_roots_init(void)\n{\n");
@@ -3290,7 +3313,7 @@ static void emit_array_new_runtime(FILE *out, const char *type_name) {
     print_class_type_name(out, type_name);
     fprintf(out, " *v32_new_arr_%s(int n)\n{\n    return (", type_name);
     print_class_type_name(out, type_name);
-    fprintf(out, " *)%s(n * sizeof(", V32_ALLOC_HOOK ? "__v32_alloc" : "malloc");
+    fprintf(out, " *)%s(n * sizeof(", new_alloc_fn());
     print_class_type_name(out, type_name);
     fprintf(out, "));\n}\n\n\n");
 }
@@ -3343,7 +3366,7 @@ static void emit_array_new_runtime_init(FILE *out, const char *type_name, const 
     fprintf(out, " *v32_new_arr_%s_init(int n, int k)\n{\n    if (k < 0) k = 0;\n    if (n < k) n = k;\n"
                  "    return (", type_name);
     print_class_type_name(out, type_name);
-    fprintf(out, " *)%s(n * sizeof(", V32_ALLOC_HOOK ? "__v32_alloc" : "malloc");
+    fprintf(out, " *)%s(n * sizeof(", new_alloc_fn());
     print_class_type_name(out, type_name);
     fprintf(out, "));\n}\n\n\n");
     fprintf(out, "void v32_new_arr_%s_rest(", type_name);
@@ -3365,7 +3388,7 @@ static void emit_array_new_runtime_init(FILE *out, const char *type_name, const 
  * lower_zero_stmts), the first member's zero written last, so a pointer there reads NULL. */
 static void emit_union_new_runtime(FILE *out, const AstNode *u) {
     int bits = lower_union_new_bits(u->str1);
-    const char *hook = V32_ALLOC_HOOK ? "__v32_alloc" : "malloc";
+    const char *hook = new_alloc_fn();
     if (bits == 0) return;
     g_print_union_tag = 1;
     if (bits & 1) {
@@ -3465,7 +3488,7 @@ static void emit_array_new_runtime_class(FILE *out, const AstNode *cd, int mode)
         else if (g_alloc_gc)   /* collected objects get no destructor: no record */
             fprintf(out, "    raw = (char *)__v32_alloc(n * sizeof(");
         else
-            fprintf(out, "    raw = (char *)malloc(n * sizeof(");
+            fprintf(out, "    raw = (char *)%s(n * sizeof(", new_alloc_fn());
         print_class_type_name(out, cd->str1);
         if (g_alloc_arena) fprintf(out, ") + %d, %d, n, %d);\n", hdr, arena_class_id(cd), hdr);
         else fprintf(out, ") + %d);\n", hdr);
@@ -3475,7 +3498,7 @@ static void emit_array_new_runtime_class(FILE *out, const AstNode *cd, int mode)
     } else {
         fprintf(out, "    p = (");
         print_class_type_name(out, cd->str1);
-        fprintf(out, " *)%s(n * sizeof(", V32_ALLOC_HOOK ? "__v32_alloc" : "malloc");
+        fprintf(out, " *)%s(n * sizeof(", new_alloc_fn());
         print_class_type_name(out, cd->str1);
         fprintf(out, "));\n    if (p == NULL) return NULL;\n");
     }
@@ -3557,10 +3580,10 @@ static void emit_primitive_array_new_runtime(FILE *out) {
     emit_array_new_runtime(out, "bool");
     if (g_uses_ptr_array_new)         /* `new T*[n]`: n pointers, whatever they point to */
         fprintf(out, "int **v32_new_arr_ptr(int n)\n{\n    return (int **)%s(n * sizeof(int *));\n}\n\n\n",
-                V32_ALLOC_HOOK ? "__v32_alloc" : "malloc");
+                new_alloc_fn());
     if (g_uses_ptr_array_new && g_uses_list_new) {   /* `new T*[n]{p, q}`: the listed ones, then null */
         fprintf(out, "int **v32_new_arr_ptr_init(int n, int k)\n{\n    if (k < 0) k = 0;\n    if (n < k) n = k;\n"
-                     "    return (int **)%s(n * sizeof(int *));\n}\n\n\n", V32_ALLOC_HOOK ? "__v32_alloc" : "malloc");
+                     "    return (int **)%s(n * sizeof(int *));\n}\n\n\n", new_alloc_fn());
         fprintf(out, "void v32_new_arr_ptr_rest(int **p, int n, int k)\n{\n    int i;\n    if (p == NULL) return;\n"
                      "    if (k < 0) k = 0;\n    if (n < k) n = k;\n    for (i = k; i < n; i++) p[i] = NULL;\n}\n\n\n");
     }
@@ -3570,10 +3593,10 @@ static void emit_primitive_array_new_runtime(FILE *out) {
             if (g_uses_scalar_new & (1 << k))
                 fprintf(out, "%s *v32_new_%s(%s v)\n{\n    %s *p = (%s *)%s(sizeof(%s));\n    if (p == NULL) return p;\n"
                              "    *p = v;\n    return p;\n}\n\n\n", nm[k], nm[k], nm[k], nm[k], nm[k],
-                        V32_ALLOC_HOOK ? "__v32_alloc" : "malloc", nm[k]);
+                        new_alloc_fn(), nm[k]);
         if (g_uses_scalar_new & (1 << 5))
             fprintf(out, "int **v32_new_ptr(int *v)\n{\n    int **p = (int **)%s(sizeof(int *));\n    if (p == NULL) return p;\n"
-                         "    *p = v;\n    return p;\n}\n\n\n", V32_ALLOC_HOOK ? "__v32_alloc" : "malloc");
+                         "    *p = v;\n    return p;\n}\n\n\n", new_alloc_fn());
     }
     if (g_uses_list_new) {
         emit_array_new_runtime_init(out, "int", NULL);
@@ -3841,7 +3864,8 @@ int codegen_check_sdk_clash(const AstNode *program) {
  * column 0), and a function is kept only when its name is used: by the program (an identifier in the AST) or
  * by another kept helper. The runtime of --alloc=arena / gc is not filtered. */
 static int is_helper_name(const char *n) {
-    return n != NULL && (strncmp(n, "v32_new_", 8) == 0 || strncmp(n, "v32_delete", 10) == 0);
+    return n != NULL && (strncmp(n, "v32_new_", 8) == 0 || strncmp(n, "v32_delete", 10) == 0 ||
+                         strcmp(n, "__v32_new_alloc") == 0 || strcmp(n, "__v32_new_fatal") == 0);
 }
 
 static void collect_helper_uses(const AstNode *n, NameSet *s) {
@@ -3876,6 +3900,7 @@ static char *render_helpers(const AstNode *program, int *any_helper) {
     int saved_line = g_codegen_out_line;
     FILE *tmp = compat_tmpfile();
     if (tmp == NULL) { perror("tmpfile"); exit(1); }
+    emit_new_check_runtime(tmp);
     emit_new_delete_runtime_classes(tmp, &program->list);
     emit_array_new_runtime_classes(tmp, &program->list);
     emit_union_new_runtime_decls(tmp, &program->list);
@@ -4072,8 +4097,9 @@ void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
         } else {
             fprintf(out, "#include \"misc.h\"\n");
         }
-        if (V32_ALLOC_HOOK) {
-            /* the arena's out-of-space message */
+        int new_check_kept = helper_text != NULL && text_has_word(helper_text, strlen(helper_text), "__v32_new_fatal");
+        if (V32_ALLOC_HOOK || new_check_kept) {
+            /* the arena's out-of-space message, or a checked new's */
             if (g_target == TARGET_STANDARD) fprintf(out, "#include <stdio.h>\n");
             else fprintf(out, "#include \"video.h\"\n");   /* not time.h: `wait` is end_frame()'s whole body */
         }

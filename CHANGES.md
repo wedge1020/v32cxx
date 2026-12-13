@@ -3,6 +3,12 @@
 
 ## 20261213-dev
 
+- **A `new` that finds no memory stops with a message** (`src/codegen.c`, `src/generic.c`, `src/main.c`). Under the
+  default `--alloc=malloc`, `new`, `new[]` and the `std::vector` buffers call `__v32_new_alloc`, which stops the
+  program with "OUT OF MEMORY (new)" on the screen (stderr and exit status 1 in standard C) when `malloc` returns
+  `NULL`, instead of handing the `NULL` on. It asks for at least one word, so `new T[0]` stays a valid pointer (the
+  SDK's `malloc(0)` is `NULL`). The two functions, and `video.h`, are only in a program that allocates.
+  `--no-new-check` gives the old output. Tests: `tests/219full.cpp`, `tests/new_full.sh`.
 - **`--target=v32cc`: Vircon32 C written for v32cc** (`src/main.c`, `src/lower.c`, `inc/driver.h`). v32cc shifts `int`
   arithmetically and compares and divides `unsigned` as unsigned, so this target drops the `__v32_sar`,
   `__v32_udiv`/`__v32_umod` and sign-flip rewrites the stock compiler needs and puts an `(unsigned)` cast on the operands

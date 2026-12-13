@@ -29,6 +29,7 @@ v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .RB [ \-g ]
 .RB [ \-\-line\-markers ]
 .RB [ \-\-alloc=malloc | arena | gc ]
+.RB [ \-\-no\-new\-check ]
 .RB [ \-\-heap\-words=N ]
 .RB [ \-\-gc\-threshold=N ]
 .RB [ \-\-target=vircon32 | v32cc | standard ]
@@ -472,7 +473,7 @@ truncarse. Usa esta opción para código que dependa de alguna de las dos cosas.
 .BI \-\-alloc= X
 De dónde sale toda asignación del programa generado:
 .B malloc
-(por defecto; la salida no cambia),
+(por defecto; véase \fB\-\-no\-new\-check\fR),
 .B arena
 o
 .BR gc .
@@ -500,6 +501,25 @@ conservador de marcado y barrido): nada hay que borrar,
 .B delete
 sigue ejecutando el destructor y libera al instante, y un objeto recolectado no recibe
 destructor. Véase GESTIÓN DE MEMORIA.
+.TP
+.B \-\-no\-new\-check
+Con
+.BR \-\-alloc=malloc ,
+llama a
+.B malloc
+directamente desde
+.B new
+y los búferes de
+.BR std::vector ,
+como antes de 20261213-dev. Por defecto llaman a un asignador comprobado que
+detiene el programa con OUT OF MEMORY (new) en pantalla (un mensaje en stderr
+con
+.BR \-\-target=standard )
+cuando
+.B malloc
+no encuentra memoria, y da una palabra a
+.B new T[0]
+para que nunca sea nulo.
 .TP
 .BI \-\-heap\-words= N
 El tamaño de la arena o del montón gc, en palabras (por defecto 262144). Solo con
