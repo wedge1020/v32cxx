@@ -175,9 +175,9 @@ $(BIN_DIR)/v32c++: $(OBJ_DIR)/parser.o   $(OBJ_DIR)/lexer.o   \
 				   $(OBJ_DIR)/pathutil.o $(OBJ_DIR)/compat.o $(OBJ_DIR)/generic.o $(OBJ_DIR)/stdstring.o $(OBJ_DIR)/cartxml.o $(OBJ_DIR)/buildscript.o \
 				   $(OBJ_DIR)/debugmap.o $(OBJ_DIR)/macro.o    \
 				   $(OBJ_DIR)/cmode.o    \
-				   $(OBJ_DIR)/link.o     $(OBJ_DIR)/archive.o $(OBJ_DIR)/warn.o \
+				   $(OBJ_DIR)/link.o     $(OBJ_DIR)/archive.o $(OBJ_DIR)/warn.o $(OBJ_DIR)/v32synth.o \
 				   $(OBJ_DIR)/main.o | $(BIN_DIR)
-	$(CC) $(CFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) -o $@ $^ -lm
 # If linking fails looking for yywrap/yy_flex_* symbols on your system,
 # add -lfl to this link line (some flex installs need it even with
 # %option noyywrap; most don't).
@@ -1030,6 +1030,7 @@ test: all | $(OUT_DIR)
 	sh tests/debug_flow.sh $(BIN)
 	sh tests/exe_relative.sh $(BIN)
 	sh tests/outdirs.sh $(BIN)
+	sh tests/synth.sh $(BIN) $(V32CC)
 	@test ! -e tests/Make.sh && test ! -e tests/Make.bat && test ! -e tests/Makefile || { echo 'a test wrote a build script into tests/ (missing --no-build-scripts)'; exit 1; }
 
 # realcheck: `make test`, then push every generated program through the

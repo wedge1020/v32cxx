@@ -3,6 +3,19 @@
 
 ## 20261217-dev
 
+- **`#tone NAME "file.tone"`: V32SYNTH** (`src/prescan.c`, `src/v32synth.c`, `inc/v32synth.h`, `v32/synth.hpp`,
+  [`docs/SYNTH.md`](docs/SYNTH.md)), the tone synth shared with v32lua, v32cc, V32BASIC and v32as. The directive reads
+  the `.tone` file (instruments, songs and sound effects in MML) and stands for: `#include "v32/synth.hpp"` (the player),
+  one `#sound v32synth_<wave>` per waveform not added yet (the WAV written next to the `.tone`), the bank as
+  `const int v32synth_bank_NAME[] __attribute__((rom))`, and `#define NAME_<song|sfx|instrument>`. Line markers and
+  `-MD` name the `.tone`; its errors name its line. With several linked files the bank is defined once and the names in
+  each file. C++ and C input, both targets: the audio of a test song with effects and volume changes is the same,
+  sample for sample, as v32lua's and v32cc's (default target checked through `v32cc --stock-mode`). 1,280 cycles a
+  frame on average for 7 voices and effects.
+- `src/v32synth.c` and `inc/v32synth.h` are v32lua's V32SYNTH core, unchanged; the binary links `-lm`.
+- Test `tests/synth.sh` (in `make test`; with `V32CC=` it also compiles the output for both targets). Programs without
+  `#tone` transpile to the same C as before (158 of the samples compared).
+
 - **Default v32io ports: keyboard on gamepad 3, mouse on gamepad 4** (port ids 2 and 3; they were gamepad 2, and
   gamepad 3 for a mouse beside a keyboard), which leaves gamepads 1 and 2 for ordinary gamepads. The rogue demo's
   default is `ROGUE_KBD_PORT` in `demos/c/rogue/v32/title.c` (`make KBD_PORT=1` gives the old port); its KEYBOARD page

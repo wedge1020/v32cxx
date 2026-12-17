@@ -11,6 +11,7 @@ FILE *v32_fopen_out(const char *path, const char *mode);   /* pathutil.h (whose 
 #include "generic.h"
 #include "stdstring.h"
 #include "macro.h"
+#include "v32synth.h"
 
 /* ---- tiny growable path-set --------------------------------------------
  * Used three times: the #pragma-once set, the inclusion stack, and the
@@ -1149,6 +1150,21 @@ static FILE *open_builtin_text(const char *const *lines) {
 
 static FILE *open_builtin_string(void) { return open_builtin_text((const char *const *)g_stdstring_lines); }
 
+/* `#tone NAME "file.tone"` (V32SYNTH): the text it stands for is read as if
+ * it were the .tone file itself (so line markers and -MD name the .tone),
+ * from g_tone_text; tone_directive() sets the two and expands the path. */
+static const char *g_tone_path = NULL;
+static char *g_tone_text = NULL;
+
+static FILE *open_tone_text(void) {
+    FILE *f = compat_tmpfile();
+    g_tone_path = NULL;              /* this one expansion only */
+    if (f == NULL) return NULL;
+    fputs(g_tone_text, f);
+    rewind(f);
+    return f;
+}
+
 /* True when the file mentions `a` or `b` (either may be NULL). */
 static int file_mentions(const char *path, const char *a, const char *b) {
     FILE *f = fopen(path, "r");
@@ -1198,6 +1214,9 @@ static int header_seen_by_other_tu(const char *canonical, const char *path) {
 typedef struct { char *name; const char *kind; const char *file; int line; } SeenHint;
 static SeenHint *g_seen_hints = NULL;
 static int g_seen_hint_count = 0, g_seen_hint_cap = 0;
+/* the `#sound` hints seen so far: the lexer numbers sounds in this order, so
+ * the next one is sound g_sound_hints (the waves #tone adds need their ids) */
+static int g_sound_hints = 0;
 
 static int check_cart_hint_name(const char *line, const char *path, int lineno) {
     const char *p = line;
@@ -1233,6 +1252,7 @@ static int check_cart_hint_name(const char *line, const char *path, int lineno) 
     g_seen_hints[g_seen_hint_count].file = path;
     g_seen_hints[g_seen_hint_count].line = lineno;
     g_seen_hint_count++;
+    if (kind[0] == 's') g_sound_hints++;
     return 0;
 }
 
@@ -1253,6 +1273,151 @@ static void dep_put(FILE *f, const char *s) {
         else if (*s == '$') fputc('$', f);
         fputc(*s == '\\' ? '/' : *s, f);
     }
+}
+
+/* ---- `#tone NAME "file.tone"`: V32SYNTH -------------------------------------
+ *
+ * Reads the .tone file (inc/v32synth.h, the core shared with v32lua and v32cc)
+ * and stands for this text, read as if it were the .tone file:
+ *   #include "v32/synth.hpp"                       the player
+ *   #sound v32synth_<wave> "<dir>/v32synth_<wave>.wav"   one per wave not added yet
+ *   const int v32synth_bank_NAME[N] __attribute__((rom)) = { ... };
+ *   #define NAME_<song|sfx|instrument> (v32synth_bank_NAME + offset)
+ * The WAVs are written next to the .tone (rewritten only when their bytes
+ * change). The bank is defined once per program; a later `#tone` of the same
+ * NAME and file (another file of a linked program, a header read twice) gets
+ * the #defines only. Each wave is one #sound for the whole program. */
+typedef struct { char *name; char *canon; } ToneBank;
+static ToneBank *g_tone_banks = NULL;
+static int g_tone_bank_count = 0;
+static int g_tone_wave_sound[V32S_WAVES];
+static int g_tone_waves_ready = 0;
+
+typedef struct { char *s; size_t len, cap; } ToneBuf;
+static void tone_put(ToneBuf *b, const char *t) {
+    size_t n = strlen(t);
+    if (b->len + n + 1 > b->cap) {
+        b->cap = (b->len + n + 1) * 2;
+        b->s = realloc(b->s, b->cap);
+    }
+    memcpy(b->s + b->len, t, n + 1);
+    b->len += n;
+}
+
+static int tone_directive(const char *rest, const char *path, int lineno, FILE *out,
+                          char *const *dirs, int ndirs) {
+    const char *p = rest;
+    while (*p == ' ' || *p == '\t') p++;
+    const char *n0 = p;
+    while ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_') p++;
+    size_t nlen = (size_t)(p - n0);
+    while (*p == ' ' || *p == '\t') p++;
+    if (nlen == 0 || *p != '"' || strchr(p + 1, '"') == NULL) {
+        fprintf(stderr, "%s:%d: error: #tone expects a name and a quoted file: #tone NAME \"file.tone\"\n", path, lineno);
+        return -1;
+    }
+    char *name = strndup(n0, nlen);
+    const char *f0 = p + 1;
+    char *file = strndup(f0, (size_t)(strchr(f0, '"') - f0));
+    int rc = 0;
+    char *found = NULL, *canon = NULL;
+    V32SDoc *doc = NULL;
+    char err[512];
+    ToneBuf text = { NULL, 0, 0 };
+
+    if (!v32s_valid_name(name)) {
+        fprintf(stderr, "%s:%d: error: #tone %s: the name is letters, digits and _, not starting with a digit\n",
+                path, lineno, name);
+        rc = -1; goto done;
+    }
+    found = resolve_include(file, 0, path, dirs, ndirs);
+    if (found == NULL) {
+        fprintf(stderr, "%s:%d: error: #tone %s: cannot find \"%s\"\n", path, lineno, name, file);
+        rc = -1; goto done;
+    }
+    doc = v32s_load(found, err, sizeof err);
+    if (doc == NULL) {
+        fprintf(stderr, "%s:%d: error: #tone %s: %s\n", path, lineno, name, err);
+        rc = -1; goto done;
+    }
+    canon = canonical_path(found);
+    int first = 1;
+    for (int i = 0; i < g_tone_bank_count; i++) {
+        if (strcmp(g_tone_banks[i].name, name) != 0) continue;
+        if (strcmp(g_tone_banks[i].canon, canon) != 0) {
+            fprintf(stderr, "%s:%d: error: #tone %s names another file than before (%s): one name, one .tone file\n",
+                    path, lineno, name, g_tone_banks[i].canon);
+            rc = -1; goto done;
+        }
+        first = 0;
+    }
+    if (!g_tone_waves_ready) {
+        for (int w = 0; w < V32S_WAVES; w++) g_tone_wave_sound[w] = -1;
+        g_tone_waves_ready = 1;
+    }
+    tone_put(&text, "#include \"v32/synth.hpp\"\n");
+    if (first) {
+        unsigned used = v32s_waves_used(doc);
+        char *tone_dir = path_dirname(found);
+        char *hint_dir = path_dirname(file);
+        int added = 0;
+        for (int w = 0; w < V32S_WAVES; w++) {
+            if (!(used & (1u << w)) || g_tone_wave_sound[w] >= 0) continue;
+            char wav[64];
+            snprintf(wav, sizeof wav, "v32synth_%s.wav", v32s_wave_name(w));
+            char *out_path = join_path(tone_dir, wav);
+            if (!v32s_write_wave_wav(w, out_path)) {
+                fprintf(stderr, "%s:%d: error: #tone %s: cannot write %s\n", path, lineno, name, out_path);
+                free(out_path);
+                rc = -1;
+                break;
+            }
+            free(out_path);
+            char *hint = join_path(hint_dir, wav);
+            char line[512];
+            snprintf(line, sizeof line, "#sound v32synth_%s \"%s\"\n", v32s_wave_name(w), hint);
+            free(hint);
+            tone_put(&text, line);
+            g_tone_wave_sound[w] = g_sound_hints + added++;   /* the lexer's number for it */
+        }
+        free(tone_dir);
+        free(hint_dir);
+        if (rc != 0) goto done;
+        g_tone_banks = realloc(g_tone_banks, sizeof *g_tone_banks * (size_t)(g_tone_bank_count + 1));
+        g_tone_banks[g_tone_bank_count].name = strdup(name);
+        g_tone_banks[g_tone_bank_count].canon = strdup(canon);
+        g_tone_bank_count++;
+    }
+    char *bank = v32s_c_bank(doc, name, g_tone_wave_sound, "__attribute__((rom))");
+    if (first) tone_put(&text, bank);
+    else {
+        /* the names again (macros are per file); the bank is already defined */
+        for (char *l = bank; *l; ) {
+            char *e = strchr(l, '\n');
+            size_t len = e ? (size_t)(e - l) + 1 : strlen(l);
+            if (strncmp(l, "#define", 7) == 0) {
+                char *one = strndup(l, len);
+                tone_put(&text, one);
+                if (e == NULL) tone_put(&text, "\n");
+                free(one);
+            }
+            l += len;
+        }
+    }
+    free(bank);
+    g_tone_text = text.s;
+    g_tone_path = prescan_intern_filename(found);
+    rc = expand_file(g_tone_path, out, dirs, ndirs, 0);
+    g_tone_path = NULL;
+    free(g_tone_text);
+    g_tone_text = NULL;
+done:
+    if (doc) v32s_free(doc);
+    free(canon);
+    free(found);
+    free(file);
+    free(name);
+    return rc;
 }
 
 int prescan_write_deps(const char *file, const char *target, const char *const *inputs, int ninputs,
@@ -1291,6 +1456,7 @@ static int expand_file_mode_impl(const char *path, FILE *out,
     FILE *in = (strcmp(path, BUILTIN_STRING_PATH) == 0) ? open_builtin_string()
              : (strcmp(path, BUILTIN_ATOMIC_PATH) == 0) ? open_builtin_text(g_atomic_lines)
              : (strcmp(path, BUILTIN_FRAMES_PATH) == 0) ? open_builtin_text(g_frames_lines)
+             : (g_tone_path != NULL && path == g_tone_path) ? open_tone_text()
              : fopen(path, "r");
     if (in == NULL) {
         if (is_top)
@@ -1691,6 +1857,16 @@ static int expand_file_mode_impl(const char *path, FILE *out,
         }
         else if (word[0] == '\0') {
             /* the null directive: a lone '#' */
+        }
+        else if (strcmp(word, "tone") == 0) {
+            /* V32SYNTH (see tone_directive); a pass-through .h is not ours to read */
+            if (!harvest) {
+                if (tone_directive(rest, path, lineno, out, dirs, ndirs) != 0) rc = -1;
+                emit_marker(out, lineno + nphys, path);
+            }
+            free(word);
+            free(line);
+            continue;
         }
         else {
             /* #texture / #sound / #title / #titleopt / #version cart hints (lexer.l

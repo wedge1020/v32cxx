@@ -844,6 +844,14 @@ alongside  (`obj/gameOpt.xml`,   whose  `<binary>`   is  `gameOpt.vbin`).
 has (or, via `-o`,  gets) an `obj/`, the same place  the build scripts go
 — and makes `<binary>` the `.vbin` path relative to it.
 
+### Music and sound effects: `#tone` (V32SYNTH)
+
+`#tone tunes "music/chiptune.tone"` reads a V32SYNTH file (instruments, songs and sound effects written in MML, the
+format v32lua, v32cc, V32BASIC and v32as share), adds one `#sound` per waveform it uses (the WAV is written next to the
+`.tone`), puts the notes in a ROM table and defines `tunes_theme`, `tunes_lead`, ... for the player in
+`v32/synth.hpp`: `synth_play(tunes_theme)`, `synth_sfx(tunes_coin)`, `synth_note(...)`, and `synth_update()` once a
+frame. A song costs 2 words a note instead of a long VSND. See [`docs/SYNTH.md`](docs/SYNTH.md).
+
 ### Build scripts
 
 Whenever  the  XML  is  written,  v32c++  also  writes  `Make.sh`  (bash)
@@ -942,6 +950,7 @@ when it is installed).
 | [`man/man3/`](man/man3) | section 3v32 pages for the headers: `v32c++-headers(3v32)` to start, then `video.hpp`, ..., `v32c++-string`, `v32libc`, `v32curses`, ... |
 | [`docs/V32IO.md`](docs/V32IO.md) | keyboard and mouse support (`v32/keyboard.hpp`, `v32/mouse.hpp`) |
 | [`docs/C_INPUT.md`](docs/C_INPUT.md) | transpiling C, and the `libc/` C library |
+| [`docs/SYNTH.md`](docs/SYNTH.md) | `#tone` and `v32/synth.hpp`: V32SYNTH music and sound effects |
 | [`docs/STRING.md`](docs/STRING.md) | the built-in `std::string` |
 | [`docs/GENERICS.md`](docs/GENERICS.md) | `std::array` and `std::vector` |
 | [`docs/NATIVE_PASSTHROUGH.md`](docs/NATIVE_PASSTHROUGH.md) | `native` types for C-header structs |

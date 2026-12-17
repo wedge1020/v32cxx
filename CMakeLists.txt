@@ -280,6 +280,7 @@ set(V32CXX_CORE_SRC
     src/link.c
     src/archive.c
     src/warn.c
+    src/v32synth.c
     src/main.c)
 
 file(GLOB V32CXX_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/inc/*.h")
@@ -298,6 +299,11 @@ set_target_properties(v32cxx PROPERTIES
     C_STANDARD 99
     C_STANDARD_REQUIRED ON
     C_EXTENSIONS ON)
+
+# libm: src/v32synth.c (the V32SYNTH tables use pow, sin, lround)
+if(NOT MSVC)
+    target_link_libraries(v32cxx PRIVATE m)
+endif()
 
 # v32c: the same program under the name to use for C input. A plain copy
 # (not a link) so it also works on Windows; the build scripts v32c++ writes

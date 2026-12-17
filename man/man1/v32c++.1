@@ -1512,6 +1512,27 @@ is then usable anywhere an integer constant would be, as an argument to
 whatever texture/sound-selecting function the target program calls.
 A name can be used once: two hints with the same name (two textures, two sounds,
 or a texture and a sound) are an error naming both lines.
+.PP
+.BI "#tone " NAME " \(dq" file.tone \(dq
+reads a V32SYNTH file (instruments, songs and sound effects in MML) and
+stands for the player
+.RI ( v32/synth.hpp ),
+one
+.B #sound v32synth_\fIwave\fP
+per waveform the program does not have yet (the WAV is written next to the
+.I .tone
+file), the bank as a ROM table
+.RB ( "const int v32synth_bank_\fINAME\fP[] __attribute__((rom))" )
+and a
+.IB NAME _ member
+macro for each song, sound effect and instrument, for
+.BR synth_play ,
+.BR synth_sfx ,
+.BR synth_note ,
+.B synth_update
+and the rest; see
+.IR docs/SYNTH.md .
+With several linked files the bank is defined once and the names in each file.
 The same declaration order also determines each resource's position
 in the generated XML's
 .B <textures>
