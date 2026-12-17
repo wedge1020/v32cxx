@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32IO.HPP 3v32 "13 de diciembre de 2026" "v32c++ 20261213-dev" "Biblioteca v32c++"
+.TH V32IO.HPP 3v32 "17 de diciembre de 2026" "v32c++ 20261217-dev" "Biblioteca v32c++"
 .SH NOMBRE
 v32/v32io.hpp \- v32::IoDevice, un puerto de mando leído como datos v32io
 .SH SINOPSIS
@@ -137,14 +137,14 @@ en su lugar.
 .PP
 Todo método restaura el mando seleccionado previamente.
 .SH EJEMPLOS
-Mostrar los bits en bruto que envía un dispositivo en el mando 2 (puerto 1):
+Mostrar los bits en bruto que envía un dispositivo en el mando 3 (puerto 2):
 .PP
 .RS
 .nf
 #include <v32/v32io.hpp>
 #include <v32/string.hpp>
 
-v32::IoDevice device( v32::SecondGamepadPort );
+v32::IoDevice device( v32::ThirdGamepadPort );
 
 void main()
 {

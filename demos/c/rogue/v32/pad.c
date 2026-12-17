@@ -26,7 +26,7 @@
  *   anything else that waits at a prompt, and text: the on-screen keyboard
  *
  * A v32kbd keyboard (v32io: a real USB keyboard through the adaptor, or
- * an emulator's v32kbd device) on gamepad port 2 works alongside the
+ * an emulator's v32kbd device) on gamepad port 3 works alongside the
  * gamepad: typed keys go to Rogue as on Unix, the arrow keys move (with
  * shift: run), and in the pop-up menus the arrows choose, Enter picks,
  * Escape cancels and any other key answers the question directly. See

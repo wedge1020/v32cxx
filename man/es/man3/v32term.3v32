@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32TERM 3v32 "13 de diciembre de 2026" "v32c++ 20261213-dev" "Biblioteca v32c++"
+.TH V32TERM 3v32 "17 de diciembre de 2026" "v32c++ 20261217-dev" "Biblioteca v32c++"
 .SH NOMBRE
 v32term \- una pantalla de texto de 80\(mu24, lectura del mando y teclado en pantalla
 .SH SINOPSIS
@@ -191,7 +191,7 @@ Espacio, L Mayús y R Ctrl para la siguiente tecla, y Start es Intro
 .SS Teclado de v32io
 .TP
 .BI v32term_kbd_attach( puerto )
-Lee un teclado v32kbd de v32io en el puerto de mando 0 a 3 (normalmente 1); \-1 lo
+Lee un teclado v32kbd de v32io en el puerto de mando 0 a 3 (normalmente 2, el mando 3); \-1 lo
 desconecta. El teclado se sondea una vez por fotograma, desde
 .B v32term_flush
 y

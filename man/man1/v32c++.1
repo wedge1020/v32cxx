@@ -1,4 +1,4 @@
-.TH V32C++ 1 "December 13, 2026" "v32c++ 20261213-dev" "User Commands"
+.TH V32C++ 1 "December 17, 2026" "v32c++ 20261217-dev" "User Commands"
 .SH NAME
 v32c++, v32c \- transpile a subset of C/C++ to Vircon32 C
 .SH SYNOPSIS
@@ -635,7 +635,7 @@ v32c++ \-I ~/src/v32c++ \-o build/game.c game.cpp
 .fi
 .RE
 .PP
-Build a program that reads a v32io keyboard on Gamepad 2
+Build a program that reads a v32io keyboard on Gamepad 3
 .RI ( "#include <v32/keyboard.hpp>" ;
 running it needs the v32io adaptor or a modified emulator, see
 .B KEYBOARD AND MOUSE
@@ -1444,7 +1444,7 @@ device is not a v32io keyboard.
 .nf
 #include <v32/keyboard.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );  // Gamepad 2
+v32::Keyboard keyboard( v32::ThirdGamepadPort );  // Gamepad 3
 
     keyboard.probe();             // once on EVERY frame
     int key = keyboard.read();    // next press as a character; 0: none

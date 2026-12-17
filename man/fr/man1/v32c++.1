@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "13 décembre 2026" "v32c++ 20261213-dev" "Commandes utilisateur"
+.TH V32C++ 1 "17 décembre 2026" "v32c++ 20261217-dev" "Commandes utilisateur"
 .SH NOM
 v32c++, v32c \- transpile un sous-ensemble de C++ (ou de C) en C Vircon32
 .SH SYNOPSIS
@@ -647,7 +647,7 @@ v32c++ \-I ~/src/v32c++ \-o build/game.c game.cpp
 .fi
 .RE
 .PP
-Construire un programme qui lit un clavier v32io sur la Manette 2
+Construire un programme qui lit un clavier v32io sur la Manette 3
 .RI ( "#include <v32/keyboard.hpp>" \ ;
 l'exécuter nécessite l'adaptateur v32io ou un émulateur modifié, voir
 .B CLAVIER ET SOURIS
@@ -1456,7 +1456,7 @@ propre à l'émulateur standard n'est pas un clavier v32io.
 .nf
 #include <v32/keyboard.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );  // Manette 2
+v32::Keyboard keyboard( v32::ThirdGamepadPort );  // Manette 3
 
     keyboard.probe();             // une fois à CHAQUE image
     int key = keyboard.read();    // appui suivant sous forme de caractère ; 0 : aucun

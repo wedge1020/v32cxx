@@ -1,4 +1,4 @@
-.TH KEYBOARD.HPP 3v32 "December 13, 2026" "v32c++ 20261213-dev" "v32c++ Library"
+.TH KEYBOARD.HPP 3v32 "December 17, 2026" "v32c++ 20261217-dev" "v32c++ Library"
 .SH NAME
 v32/keyboard.hpp \- v32::Keyboard, a v32io keyboard on a gamepad port
 .SH SYNOPSIS
@@ -227,7 +227,7 @@ takes two frames. A prefix that is not followed by its payload within
 .B KeyboardPageTimeout
 (30) frames is forgotten.
 .SH EXAMPLES
-A line editor on gamepad 2 (port 1), which takes accented letters and
+A line editor on gamepad 3 (port 2), which takes accented letters and
 other typed characters as well as ASCII:
 .PP
 .RS
@@ -235,7 +235,7 @@ other typed characters as well as ASCII:
 #include <v32/keyboard.hpp>
 #include <v32/string.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 int line[ 64 ];
 int length = 0;
 
@@ -262,7 +262,7 @@ void main()
 
         clear_screen( color_black );
         if( !keyboard.connected() )
-          print_at( 10, 10, "No keyboard on gamepad 2" );
+          print_at( 10, 10, "No keyboard on gamepad 3" );
         print_at( 10, 40, line );
         end_frame();
     }

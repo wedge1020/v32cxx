@@ -19,11 +19,11 @@ void rogue_exit(int status);
 
 /*
  * The gamepad port read for a v32kbd keyboard (v32io): 0 to 3, the
- * console's gamepads 1 to 4. Gamepad 2 by default, next to the gamepad
- * that plays; `make KBD_PORT=n` picks another, and -1 turns it off.
+ * console's gamepads 1 to 4. Gamepad 3 (port 2) by default, next to the
+ * gamepad that plays; `make KBD_PORT=n` picks another, and -1 turns it off.
  */
 #ifndef ROGUE_KBD_PORT
-#define ROGUE_KBD_PORT	1
+#define ROGUE_KBD_PORT	2
 #endif
 
 #define TITLE_NEW	0
@@ -219,7 +219,7 @@ static char *title_help[HELP_PAGES][HELP_LINES] = {
     {
 	"KEYBOARD",
 	"",
-	"A v32io keyboard (v32kbd) on gamepad port 2 plays Rogue the way",
+	"A v32io keyboard (v32kbd) on gamepad port 3 plays Rogue the way",
 	"it is played on a terminal: every command is its own key, and",
 	"the gamepad keeps working beside it.",
 	"",

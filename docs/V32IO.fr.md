@@ -20,7 +20,7 @@ directement que pour utiliser `v32::IoDevice` seul.
 ```cpp
 #include <v32/keyboard.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 
 void main()
 {
@@ -97,10 +97,9 @@ en-tête) compte les identifiants de port à partir de 0 :
 | Gamepad 3           | 2          | `v32::ThirdGamepadPort`    |
 | Gamepad 4           | 3          | `v32::FourthGamepadPort`   |
 
-La convention utilisée par les exemples est la **Gamepad 2** pour le clavier (et
-pour la souris quand elle est seule), la **Gamepad 3** pour la souris quand les
-deux sont utilisés, ce qui laisse la Gamepad 1 pour une manette ordinaire. N'importe
-quel port convient ; c'est le programme qui décide.
+La convention utilisée par les exemples est la **Gamepad 3** pour le clavier et la
+**Gamepad 4** pour la souris, ce qui laisse les Gamepad 1 et 2 pour des manettes
+ordinaires. N'importe quel port convient ; c'est le programme qui décide.
 
 ### DesktopEmulator modifié
 
@@ -194,7 +193,7 @@ copier un est inoffensif mais inutile (la copie a sa propre file et son propre
 ### `v32::Keyboard`
 
 ```cpp
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 ```
 
 Le constructeur prend l'état actuel du périphérique comme point de départ (l'adaptateur
@@ -284,7 +283,7 @@ D'où ils viennent :
 Comment un programme les voit :
 
 ```cpp
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 int text[ 64 ];
 int length = 0;
 
@@ -343,7 +342,7 @@ forme `\xE9`.
 ### `v32::Mouse`
 
 ```cpp
-v32::Mouse mouse( v32::SecondGamepadPort );
+v32::Mouse mouse( v32::FourthGamepadPort );
 ```
 
 La souris tient un pointeur : il démarre au centre de l'écran, se déplace de
@@ -478,7 +477,7 @@ La description complète du protocole se trouve dans `lib/README.md` et
 
 | C (`keyboard.h`, `mouse.h`, `v32io.h`)                | C++ (`v32/keyboard.hpp`, `mouse.hpp`, `v32io.hpp`) |
 | ----------------------------------------------------- | -------------------------------------------------- |
-| `v32kbd *kb = v32kbd_init (SECOND_GAMEPAD_PORT);`     | `v32::Keyboard kb( v32::SecondGamepadPort );`      |
+| `v32kbd *kb = v32kbd_init (THIRD_GAMEPAD_PORT);`      | `v32::Keyboard kb( v32::ThirdGamepadPort );`       |
 | `v32kbd_free (&kb);`                                  | — (rien à libérer)                                 |
 | `v32kbd_probe (&kb);`                                 | `kb.probe();`                                      |
 | `v32kbd_read (&kb)`                                   | `kb.read()`                                        |
@@ -539,8 +538,8 @@ même règle que plus haut s'applique donc : il faut que les images continuent.
 Une fois un clavier attaché et branché, le `v32term_key_source` par défaut
 prend les touches tapées et n'ouvre le clavier à l'écran qu'à l'appui d'un
 bouton de la manette, si bien que les programmes de style curses ont le
-clavier sans autre changement. `demos/c/rogue` utilise le port 1 (`make
-KBD_PORT=2` en choisit un autre) et `make kbdcheck` y joue dans v32sim.
+clavier sans autre changement. `demos/c/rogue` utilise le port 2, Gamepad 3 (`make
+KBD_PORT=1` en choisit un autre) et `make kbdcheck` y joue dans v32sim.
 
 ## Exemples
 
@@ -548,11 +547,11 @@ KBD_PORT=2` en choisit un autre) et `make kbdcheck` y joue dans v32sim.
 
 | Programme        | Périphériques                    | Ce qu'il montre                                          |
 | ---------------- | -------------------------------- | -------------------------------------------------------- |
-| `typewriter.cpp` | clavier, Gamepad 2               | `read()`, majuscule / verrouillage majuscule, état des modificateurs |
-| `paint.cpp`      | souris, Gamepad 2                | pointeur, limites, fronts de boutons, tracés lisses      |
+| `typewriter.cpp` | clavier, Gamepad 3               | `read()`, majuscule / verrouillage majuscule, état des modificateurs |
+| `paint.cpp`      | souris, Gamepad 4                | pointeur, limites, fronts de boutons, tracés lisses      |
 | `monitor.cpp`    | n'importe lesquels, les quatre ports | `IoDevice` et le protocole brut — un outil de réglage/débogage |
-| `notepad.cpp`    | clavier Gamepad 2 + souris Gamepad 3 | deux périphériques v32io à la fois                   |
-| `glyphs.cpp`     | clavier Gamepad 2 (deux de ses trois pages n'en ont pas besoin) | tous les glyphes de la police du BIOS, comment les saisir, caractères saisis contre touches |
+| `notepad.cpp`    | clavier Gamepad 3 + souris Gamepad 4 | deux périphériques v32io à la fois                   |
+| `glyphs.cpp`     | clavier Gamepad 3 (deux de ses trois pages n'en ont pas besoin) | tous les glyphes de la police du BIOS, comment les saisir, caractères saisis contre touches |
 
 `cd demos/cxx/v32io && make` les construit (`v32c++` et les DevTools dans le `PATH`).
 
@@ -567,17 +566,17 @@ un script d'entrée d'appuis et de relâchements de manette. Un périphérique v
 protocoles.
 
 ```text
-connect 1 1                  # plug a "gamepad" into port id 1 (Gamepad 2)
-connect 2 1                  # ... and one into port id 2 (Gamepad 3)
+connect 2 1                  # plug a "gamepad" into port id 2 (Gamepad 3)
+connect 3 1                  # ... and one into port id 3 (Gamepad 4)
 at 300                       # the standard BIOS hands over around frame 250
-kbd 1 type Hello, World!     # shift added as needed; \n is Enter
-kbd 1 tap f1
-kbd 1 char 233 0x80 20        # typed characters, by BIOS code: é € █ (2 frames each)
-kbd 1 press lctrl
-kbd 1 tap c
-kbd 1 release lctrl
-mouse 2 move 50 -20          # device steps, spread over frames (5 max per frame)
-mouse 2 click left
+kbd 2 type Hello, World!     # shift added as needed; \n is Enter
+kbd 2 tap f1
+kbd 2 char 233 0x80 20        # typed characters, by BIOS code: é € █ (2 frames each)
+kbd 2 press lctrl
+kbd 2 tap c
+kbd 2 release lctrl
+mouse 3 move 50 -20          # device steps, spread over frames (5 max per frame)
+mouse 3 click left
 wait 10
 ```
 

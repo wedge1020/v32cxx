@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH KEYBOARD.HPP 3v32 "13 de diciembre de 2026" "v32c++ 20261213-dev" "Biblioteca v32c++"
+.TH KEYBOARD.HPP 3v32 "17 de diciembre de 2026" "v32c++ 20261217-dev" "Biblioteca v32c++"
 .SH NOMBRE
 v32/keyboard.hpp \- v32::Keyboard, un teclado v32io en un puerto de mando
 .SH SINOPSIS
@@ -228,7 +228,7 @@ fotogramas. Un prefijo que no va seguido de su carga útil en
 .B KeyboardPageTimeout
 (30) fotogramas se olvida.
 .SH EJEMPLOS
-Un editor de línea en el mando 2 (puerto 1), que admite letras acentuadas y otros
+Un editor de línea en el mando 3 (puerto 2), que admite letras acentuadas y otros
 caracteres escritos además de ASCII:
 .PP
 .RS
@@ -236,7 +236,7 @@ caracteres escritos además de ASCII:
 #include <v32/keyboard.hpp>
 #include <v32/string.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 int line[ 64 ];
 int length = 0;
 
@@ -263,7 +263,7 @@ void main()
 
         clear_screen( color_black );
         if( !keyboard.connected() )
-          print_at( 10, 10, "No keyboard on gamepad 2" );
+          print_at( 10, 10, "No keyboard on gamepad 3" );
         print_at( 10, 40, line );
         end_frame();
     }

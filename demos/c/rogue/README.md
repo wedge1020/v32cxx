@@ -122,11 +122,11 @@ In menus: up/down, A picks, B cancels.
 
 ### Keyboard (v32io v32kbd)
 
-A v32io keyboard on gamepad port 2 plays Rogue as on a terminal, and the
+A v32io keyboard on gamepad port 3 plays Rogue as on a terminal, and the
 gamepad on port 1 keeps working beside it (the two can be mixed freely).
 The keyboard can be a real USB keyboard through the v32io adaptor, the
 `v32kbd` device of a patched DesktopEmulator, or v32sim's emulated one
-(`v32sim --v32kbd=1 ...`). See `docs/V32IO.md` in the v32c++ tree.
+(`v32sim --v32kbd=2 ...`). See `docs/V32IO.md` in the v32c++ tree.
 
 | Key | Action |
 |-----|--------|
@@ -145,8 +145,8 @@ The keyboard can be a real USB keyboard through the v32io adaptor, the
 - The title screen and the instructions: arrows, Enter, Escape. The title
   screen says "Keyboard connected" when it sees one.
 
-The port is set at build time: `make KBD_PORT=2` reads gamepad 3,
-`make KBD_PORT=-1` leaves the keyboard out (the default is 1, gamepad 2).
+The port is set at build time: `make KBD_PORT=1` reads gamepad 2,
+`make KBD_PORT=-1` leaves the keyboard out (the default is 2, gamepad 3).
 Without a keyboard nothing changes: the game plays exactly as before.
 
 `make kbdcheck` runs the scripted v32sim sessions in `tests/` (keyboard,

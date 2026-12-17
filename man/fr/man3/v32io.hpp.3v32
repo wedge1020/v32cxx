@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32IO.HPP 3v32 "13 décembre 2026" "v32c++ 20261213-dev" "Bibliothèque v32c++"
+.TH V32IO.HPP 3v32 "17 décembre 2026" "v32c++ 20261217-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/v32io.hpp \- v32::IoDevice, un port de manette lu comme des données v32io
 .SH SYNOPSIS
@@ -137,14 +137,14 @@ utilisent
 .PP
 Chaque méthode restaure la manette précédemment sélectionnée.
 .SH EXEMPLES
-Afficher les bits bruts qu'envoie un périphérique sur la manette 2 (port 1) :
+Afficher les bits bruts qu'envoie un périphérique sur la manette 3 (port 2) :
 .PP
 .RS
 .nf
 #include <v32/v32io.hpp>
 #include <v32/string.hpp>
 
-v32::IoDevice device( v32::SecondGamepadPort );
+v32::IoDevice device( v32::ThirdGamepadPort );
 
 void main()
 {

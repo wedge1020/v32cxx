@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH VIDEO.HPP 3v32 "13 de diciembre de 2026" "v32c++ 20261213-dev" "Biblioteca v32c++"
+.TH VIDEO.HPP 3v32 "17 de diciembre de 2026" "v32c++ 20261217-dev" "Biblioteca v32c++"
 .SH NOMBRE
 v32/video.hpp \- ayudas de C++ para la GPU de Vircon32
 .SH SINOPSIS

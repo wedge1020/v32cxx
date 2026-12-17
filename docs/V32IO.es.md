@@ -21,7 +21,7 @@ incluye directamente para usar `v32::IoDevice` por sí solo.
 ```cpp
 #include <v32/keyboard.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 
 void main()
 {
@@ -99,10 +99,9 @@ cuenta los identificadores de puerto desde 0:
 | Gamepad 3         | 2            | `v32::ThirdGamepadPort`    |
 | Gamepad 4         | 3            | `v32::FourthGamepadPort`   |
 
-La convención que usan los ejemplos es el **Gamepad 2** para el teclado (y para
-el ratón cuando está solo), el **Gamepad 3** para el ratón cuando se usan ambos,
-dejando el Gamepad 1 para un gamepad corriente. Sirve cualquier puerto; el
-programa decide.
+La convención que usan los ejemplos es el **Gamepad 3** para el teclado y el
+**Gamepad 4** para el ratón, dejando los Gamepads 1 y 2 para gamepads corrientes.
+Sirve cualquier puerto; el programa decide.
 
 ### DesktopEmulator modificado
 
@@ -196,7 +195,7 @@ un puntero o una referencia.
 ### `v32::Keyboard`
 
 ```cpp
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 ```
 
 El constructor toma el estado actual del dispositivo como punto de partida (el
@@ -285,7 +284,7 @@ De dónde vienen:
 Cómo los ve un programa:
 
 ```cpp
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 int text[ 64 ];
 int length = 0;
 
@@ -344,7 +343,7 @@ hexadecimales que le siguen (`"caf\xE9e"` no es lo que parece; divide el literal
 ### `v32::Mouse`
 
 ```cpp
-v32::Mouse mouse( v32::SecondGamepadPort );
+v32::Mouse mouse( v32::FourthGamepadPort );
 ```
 
 El ratón mantiene un puntero: empieza en el centro de la pantalla, se mueve
@@ -480,7 +479,7 @@ del repositorio v32io.
 
 | C (`keyboard.h`, `mouse.h`, `v32io.h`)                | C++ (`v32/keyboard.hpp`, `mouse.hpp`, `v32io.hpp`) |
 | ----------------------------------------------------- | -------------------------------------------------- |
-| `v32kbd *kb = v32kbd_init (SECOND_GAMEPAD_PORT);`     | `v32::Keyboard kb( v32::SecondGamepadPort );`      |
+| `v32kbd *kb = v32kbd_init (THIRD_GAMEPAD_PORT);`      | `v32::Keyboard kb( v32::ThirdGamepadPort );`       |
 | `v32kbd_free (&kb);`                                  | — (nada que liberar)                               |
 | `v32kbd_probe (&kb);`                                 | `kb.probe();`                                      |
 | `v32kbd_read (&kb)`                                   | `kb.read()`                                        |
@@ -541,8 +540,8 @@ que vale la misma regla de arriba: que los fotogramas sigan corriendo. Con un
 teclado conectado, el `v32term_key_source` por defecto toma las teclas
 tecleadas y abre el teclado en pantalla solo al pulsar un botón del mando,
 así que los programas de estilo curses reciben el teclado sin otro cambio.
-`demos/c/rogue` usa el puerto 1 (`make KBD_PORT=2` elige otro) y `make
-kbdcheck` lo juega en v32sim.
+`demos/c/rogue` usa el puerto 2, Gamepad 3 (`make KBD_PORT=1` elige otro), y
+`make kbdcheck` lo juega en v32sim.
 
 ## Ejemplos
 
@@ -550,11 +549,11 @@ kbdcheck` lo juega en v32sim.
 
 | Programa         | Dispositivos                     | Muestra                                                  |
 | ---------------- | -------------------------------- | -------------------------------------------------------- |
-| `typewriter.cpp` | teclado, Gamepad 2               | `read()`, mayúsculas / bloqueo de mayúsculas, estado de los modificadores |
-| `paint.cpp`      | ratón, Gamepad 2                 | puntero, límites, flancos de botones, trazos suaves      |
+| `typewriter.cpp` | teclado, Gamepad 3               | `read()`, mayúsculas / bloqueo de mayúsculas, estado de los modificadores |
+| `paint.cpp`      | ratón, Gamepad 4                 | puntero, límites, flancos de botones, trazos suaves      |
 | `monitor.cpp`    | cualquiera, los cuatro puertos   | `IoDevice` y el protocolo en bruto — una herramienta de configuración/depuración |
-| `notepad.cpp`    | teclado Gamepad 2 + ratón Gamepad 3 | dos dispositivos v32io a la vez                       |
-| `glyphs.cpp`     | teclado Gamepad 2 (dos de sus tres páginas no necesitan ninguno) | todos los glifos de la fuente de la BIOS, cómo escribirlos, caracteres escritos frente a teclas |
+| `notepad.cpp`    | teclado Gamepad 3 + ratón Gamepad 4 | dos dispositivos v32io a la vez                       |
+| `glyphs.cpp`     | teclado Gamepad 3 (dos de sus tres páginas no necesitan ninguno) | todos los glifos de la fuente de la BIOS, cómo escribirlos, caracteres escritos frente a teclas |
 
 `cd demos/cxx/v32io && make` los construye (`v32c++` y las DevTools en el `PATH`).
 
@@ -568,17 +567,17 @@ ratón también puede guionizarse: `tools/v32io-script.py` de v32sim codifica
 acciones con los protocolos reales.
 
 ```text
-connect 1 1                  # plug a "gamepad" into port id 1 (Gamepad 2)
-connect 2 1                  # ... and one into port id 2 (Gamepad 3)
+connect 2 1                  # plug a "gamepad" into port id 2 (Gamepad 3)
+connect 3 1                  # ... and one into port id 3 (Gamepad 4)
 at 300                       # the standard BIOS hands over around frame 250
-kbd 1 type Hello, World!     # shift added as needed; \n is Enter
-kbd 1 tap f1
-kbd 1 char 233 0x80 20        # typed characters, by BIOS code: é € █ (2 frames each)
-kbd 1 press lctrl
-kbd 1 tap c
-kbd 1 release lctrl
-mouse 2 move 50 -20          # device steps, spread over frames (5 max per frame)
-mouse 2 click left
+kbd 2 type Hello, World!     # shift added as needed; \n is Enter
+kbd 2 tap f1
+kbd 2 char 233 0x80 20        # typed characters, by BIOS code: é € █ (2 frames each)
+kbd 2 press lctrl
+kbd 2 tap c
+kbd 2 release lctrl
+mouse 3 move 50 -20          # device steps, spread over frames (5 max per frame)
+mouse 3 click left
 wait 10
 ```
 

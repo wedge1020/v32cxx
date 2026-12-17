@@ -393,8 +393,8 @@ del mando. La demo rogue (`demos/c/rogue`) lo usa.
 #include <v32/keyboard.hpp>
 #include <v32/mouse.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );   // "Gamepad 2"
-v32::Mouse    mouse( v32::ThirdGamepadPort );       // "Gamepad 3"
+v32::Keyboard keyboard( v32::ThirdGamepadPort );    // "Gamepad 3"
+v32::Mouse    mouse( v32::FourthGamepadPort );      // "Gamepad 4"
 ...
 keyboard.probe();  mouse.probe();                   // una vez CADA fotograma
 for( int key = keyboard.read(); key > 0; key = keyboard.read() )

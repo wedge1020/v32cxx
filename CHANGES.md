@@ -1,6 +1,17 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261217-dev
+
+- **Default v32io ports: keyboard on gamepad 3, mouse on gamepad 4** (port ids 2 and 3; they were gamepad 2, and
+  gamepad 3 for a mouse beside a keyboard), which leaves gamepads 1 and 2 for ordinary gamepads. The rogue demo's
+  default is `ROGUE_KBD_PORT` in `demos/c/rogue/v32/title.c` (`make KBD_PORT=1` gives the old port); its KEYBOARD page
+  names the new one, and `make kbdcheck` puts v32sim's keyboard on `KBD_PORT` when that is set. The `demos/cxx/v32io`
+  examples and `glyphs.actions` follow. No library default changes: `v32::Keyboard`, `v32::Mouse` and
+  `v32term_kbd_attach` still take the port from the program.
+- Docs: README, `docs/V32IO.md`, `v32c++(1)`, `keyboard.hpp(3v32)`, `mouse.hpp(3v32)`, `v32io.hpp(3v32)` and
+  `v32term(3v32)` use the new ports, with es/fr.
+
 ## 20261213-dev
 
 - **A `new` that finds no memory stops with a message** (`src/codegen.c`, `src/generic.c`, `src/main.c`). Under the

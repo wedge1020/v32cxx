@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH KEYBOARD.HPP 3v32 "13 décembre 2026" "v32c++ 20261213-dev" "Bibliothèque v32c++"
+.TH KEYBOARD.HPP 3v32 "17 décembre 2026" "v32c++ 20261217-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/keyboard.hpp \- v32::Keyboard, un clavier v32io sur un port de manette
 .SH SYNOPSIS
@@ -231,7 +231,7 @@ deux images. Un préfixe qui n'est pas suivi de sa charge utile dans les
 .B KeyboardPageTimeout
 (30) images est oublié.
 .SH EXEMPLES
-Un éditeur de ligne sur la manette 2 (port 1), qui accepte les lettres accentuées et autres
+Un éditeur de ligne sur la manette 3 (port 2), qui accepte les lettres accentuées et autres
 caractères saisis en plus de l'ASCII :
 .PP
 .RS
@@ -239,7 +239,7 @@ caractères saisis en plus de l'ASCII :
 #include <v32/keyboard.hpp>
 #include <v32/string.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 int line[ 64 ];
 int length = 0;
 
@@ -266,7 +266,7 @@ void main()
 
         clear_screen( color_black );
         if( !keyboard.connected() )
-          print_at( 10, 10, "No keyboard on gamepad 2" );
+          print_at( 10, 10, "No keyboard on gamepad 3" );
         print_at( 10, 40, line );
         end_frame();
     }

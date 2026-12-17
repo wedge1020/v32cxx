@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "13 de diciembre de 2026" "v32c++ 20261213-dev" "Comandos de usuario"
+.TH V32C++ 1 "17 de diciembre de 2026" "v32c++ 20261217-dev" "Comandos de usuario"
 .SH NOMBRE
 v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .SH SINOPSIS
@@ -642,7 +642,7 @@ v32c++ \-I ~/src/v32c++ \-o build/game.c game.cpp
 .fi
 .RE
 .PP
-Construir un programa que lee un teclado v32io en el Mando 2
+Construir un programa que lee un teclado v32io en el Mando 3
 .RI ( "#include <v32/keyboard.hpp>" ;
 ejecutarlo necesita el adaptador v32io o un emulador modificado, véase
 .B TECLADO Y RATÓN
@@ -1444,7 +1444,7 @@ del emulador estándar no es un teclado v32io.
 .nf
 #include <v32/keyboard.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );  // Mando 2
+v32::Keyboard keyboard( v32::ThirdGamepadPort );  // Mando 3
 
     keyboard.probe();             // una vez en CADA fotograma
     int key = keyboard.read();    // siguiente pulsación como carácter; 0: ninguna

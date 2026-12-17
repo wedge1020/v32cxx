@@ -156,7 +156,7 @@ int v32osk_getkey_titled(char *title);
 #define V32KBD_F(n)      (0x10F + (n))      /* F1..F12 */
 #define V32KBD_SHIFTED   0x200              /* added to the keys above with shift held */
 
-void v32term_kbd_attach(int port);          /* gamepad port 0-3 (usually 1); -1 detaches */
+void v32term_kbd_attach(int port);          /* gamepad port 0-3 (usually 2, gamepad 3); -1 detaches */
 int  v32term_kbd_port(void);                /* -1 when none is attached */
 int  v32term_kbd_connected(void);           /* attached, and its port connected */
 int  v32term_kbd_getc(void);

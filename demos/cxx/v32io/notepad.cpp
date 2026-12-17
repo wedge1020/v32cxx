@@ -189,7 +189,7 @@ void main()
 
         clear_screen( color_black );
         set_multiply_color( color_cyan );
-        print_at( 0, 0, "v32io notepad -- keyboard on Gamepad 4, mouse on Gamepad 4" );
+        print_at( 0, 0, "v32io notepad -- keyboard on Gamepad 3, mouse on Gamepad 4" );
         if( !keyboard.connected() || !mouse.connected() )
         {
             set_multiply_color( color_red );

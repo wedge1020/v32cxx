@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH MOUSE.HPP 3v32 "13 décembre 2026" "v32c++ 20261213-dev" "Bibliothèque v32c++"
+.TH MOUSE.HPP 3v32 "17 décembre 2026" "v32c++ 20261217-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/mouse.hpp \- v32::Mouse, une souris v32io sur un port de manette
 .SH SYNOPSIS
@@ -145,7 +145,7 @@ comparant deux images, au plus 5 pas par axe peuvent être vus par image.
 #include <v32/mouse.hpp>
 #include <v32/video.hpp>
 
-v32::Mouse mouse( v32::SecondGamepadPort );
+v32::Mouse mouse( v32::FourthGamepadPort );
 
 void main()
 {

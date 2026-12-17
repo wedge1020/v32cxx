@@ -166,7 +166,7 @@ namespace v32
     //
     //  Typical use:
     //
-    //      v32::Keyboard keyboard( v32::SecondGamepadPort );
+    //      v32::Keyboard keyboard( v32::ThirdGamepadPort );
     //      while( true )
     //      {
     //          keyboard.probe();                  // once per frame

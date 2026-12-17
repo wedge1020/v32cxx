@@ -39,8 +39,8 @@ ifdef SEED
 TRANSPILER   += -DV32LIBC_FIXED_TIME=$(SEED)
 endif
 
-# The gamepad port of a v32kbd keyboard (v32io), 0-3; 1 (gamepad 2) unless
-# set: make KBD_PORT=2. KBD_PORT=-1 leaves the keyboard out.
+# The gamepad port of a v32kbd keyboard (v32io), 0-3; 2 (gamepad 3) unless
+# set: make KBD_PORT=1. KBD_PORT=-1 leaves the keyboard out.
 ifdef KBD_PORT
 TRANSPILER   += -DROGUE_KBD_PORT=$(KBD_PORT)
 endif
@@ -95,14 +95,14 @@ endif
 
 # --- Scripted play in v32sim ---
 # Each tests/NAME.cmd is a v32sim batch script, played on a fresh memory card:
-# the keyboard sessions with a v32kbd on gamepad 2 (port 1, KBD_PORT's
-# default), the gamepad one with no keyboard at all.
+# the keyboard sessions with a v32kbd on gamepad 3 (port 2) or on
+# KBD_PORT when it is set, the gamepad one with no keyboard at all.
 SIM      = v32sim
 KBDCHECK = keyboard keyboard-save gamepad mixed
 
 kbdcheck: bin/$(DEMO).v32
 	@for t in $(KBDCHECK); do \
-	    kbd="--v32kbd=1 --kbd-sync"; \
+	    kbd="--v32kbd=$(or $(KBD_PORT),2) --kbd-sync"; \
 	    if [ "$$t" = gamepad ]; then kbd=""; fi; \
 	    printf 'V32-MEMC' > obj/kbdcheck.memc; \
 	    head -c 1048576 /dev/zero >> obj/kbdcheck.memc; \

@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH MEMORY.HPP 3v32 "13 décembre 2026" "v32c++ 20261213-dev" "Bibliothèque v32c++"
+.TH MEMORY.HPP 3v32 "17 décembre 2026" "v32c++ 20261217-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/memory.hpp \- l'allocateur d'arène et le ramasse-miettes de v32c++ (--alloc=arena, --alloc=gc)
 .SH SYNOPSIS

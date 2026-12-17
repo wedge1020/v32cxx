@@ -1,4 +1,4 @@
-.TH V32TERM 3v32 "December 13, 2026" "v32c++ 20261213-dev" "v32c++ Library"
+.TH V32TERM 3v32 "December 17, 2026" "v32c++ 20261217-dev" "v32c++ Library"
 .SH NAME
 v32term \- an 80\(mu24 text screen, gamepad polling and on-screen keyboard
 .SH SYNOPSIS
@@ -196,7 +196,7 @@ key, and Start is Enter
 .SS v32io keyboard
 .TP
 .BI v32term_kbd_attach( port )
-Read a v32io v32kbd keyboard on gamepad port 0 to 3 (usually 1);
+Read a v32io v32kbd keyboard on gamepad port 0 to 3 (usually 2, gamepad 3);
 \-1 detaches. The keyboard is probed once a frame, from
 .B v32term_flush
 and

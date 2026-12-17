@@ -21,11 +21,11 @@ v32c++ keyboard and mouse support. Full documentation:
 
 | Program          | Devices                                   | What it shows                                                                 |
 | ---------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `typewriter.cpp` | keyboard on **Gamepad 2**                 | `v32::Keyboard::read()`, shift / caps lock, modifier state                    |
-| `paint.cpp`      | mouse on **Gamepad 2**                    | `v32::Mouse`: pointer, bounds, button edges, movement                          |
+| `typewriter.cpp` | keyboard on **Gamepad 3**                 | `v32::Keyboard::read()`, shift / caps lock, modifier state                    |
+| `paint.cpp`      | mouse on **Gamepad 4**                    | `v32::Mouse`: pointer, bounds, button edges, movement                          |
 | `monitor.cpp`    | anything, on all four ports               | `v32::IoDevice`: the raw 11 controls, decoded both ways — a setup/debug tool   |
-| `notepad.cpp`    | keyboard on **Gamepad 2**, mouse on **Gamepad 3** | two v32io devices at once                                             |
-| `glyphs.cpp`     | keyboard on **Gamepad 2** (optional: two of three pages need no device) | every BIOS font glyph (accents, box drawing, shades), typing them, `Keyboard::glyph()`, typed characters vs. keys |
+| `notepad.cpp`    | keyboard on **Gamepad 3**, mouse on **Gamepad 4** | two v32io devices at once                                             |
+| `glyphs.cpp`     | keyboard on **Gamepad 3** (optional: two of three pages need no device) | every BIOS font glyph (accents, box drawing, shades), typing them, `Keyboard::glyph()`, typed characters vs. keys |
 
 Gamepad 1 is left for an ordinary gamepad in every example. Each program
 names its port(s) in a `#define` near the top (`KEYBOARD_PORT`,
@@ -49,7 +49,7 @@ Left / Right; they also turn by themselves):
 ![COMPOSE, after typing with AltGr and Alt codes](images/glyphs-compose.png)
 ![SCENE](images/glyphs-scene.png)
 
-MAP and SCENE need no device. For COMPOSE, use the keyboard on Gamepad 2.
+MAP and SCENE need no device. For COMPOSE, use the keyboard on Gamepad 3.
 Without one, `glyphs.actions` plays a typing session the way the adaptor
 sends it, and `v32shot` photographs the result (that is how the pictures
 above were made; see "Testing without a device" below).
@@ -76,8 +76,8 @@ top-level `demos/Makefile` builds this directory along with the others.
 ## Running
 
 **Modified DesktopEmulator:** load the cartridge, then in the *Gamepads*
-menu pick *Gamepad 2* and select `v32kbd` (typewriter) or `v32mouse`
-(paint); for notepad, `v32kbd` on Gamepad 2 and `v32mouse` on Gamepad 3.
+menu select `v32kbd` on *Gamepad 3* (typewriter, glyphs, notepad) and
+`v32mouse` on *Gamepad 4* (paint, notepad).
 `v32kbd` can't be selected while any gamepad uses the *Keyboard* device
 (both need the host keyboard). With `v32mouse`, focusing the window
 captures the pointer: **left Ctrl + left Alt** releases it.
@@ -96,9 +96,9 @@ checked:
 
 ```sh
 cat > typing.act <<'EOF'
-connect 1 1
+connect 2 1
 at 300
-kbd 1 type Hello, Vircon32!
+kbd 2 type Hello, Vircon32!
 EOF
 $V32SIM_HOME/tools/v32io-script.py typing.act > typing.txt
 $V32SIM_HOME/tools/oracle/bin/v32shot tools/vircon32/bin/StandardBios.v32 \
@@ -108,7 +108,7 @@ $V32SIM_HOME/tools/oracle/bin/v32shot tools/vircon32/bin/StandardBios.v32 \
 (`at 300`: the standard BIOS hands over to the cartridge around frame 250.)
 
 Typed characters (what the adaptor or the emulator send for é, ß, ┌ ...)
-are scripted with `kbd 1 char 233 0x80 20`: BIOS font codes, two frames
+are scripted with `kbd 2 char 233 0x80 20`: BIOS font codes, two frames
 each. `glyphs.actions` is a complete example:
 
 ```sh

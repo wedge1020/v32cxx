@@ -21,7 +21,7 @@ directly to use `v32::IoDevice` on its own.
 ```cpp
 #include <v32/keyboard.hpp>
 
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 
 void main()
 {
@@ -95,10 +95,9 @@ counts port ids from 0:
 | Gamepad 3     | 2       | `v32::ThirdGamepadPort`    |
 | Gamepad 4     | 3       | `v32::FourthGamepadPort`   |
 
-The convention used by the examples is **Gamepad 2** for the keyboard (and
-for the mouse when it is alone), **Gamepad 3** for the mouse when both are
-used, leaving Gamepad 1 for an ordinary gamepad. Any port works; the
-program decides.
+The convention used by the examples is **Gamepad 3** for the keyboard and
+**Gamepad 4** for the mouse, leaving Gamepads 1 and 2 for ordinary gamepads.
+Any port works; the program decides.
 
 ### Modified DesktopEmulator
 
@@ -190,7 +189,7 @@ pointer or reference instead.
 ### `v32::Keyboard`
 
 ```cpp
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 ```
 
 The constructor takes the device's current state as the starting point
@@ -276,7 +275,7 @@ Where they come from:
 How a program sees them:
 
 ```cpp
-v32::Keyboard keyboard( v32::SecondGamepadPort );
+v32::Keyboard keyboard( v32::ThirdGamepadPort );
 int text[ 64 ];
 int length = 0;
 
@@ -334,7 +333,7 @@ The transpiler passes either on to the compiler as `\xE9`.
 ### `v32::Mouse`
 
 ```cpp
-v32::Mouse mouse( v32::SecondGamepadPort );
+v32::Mouse mouse( v32::FourthGamepadPort );
 ```
 
 The mouse keeps a pointer: it starts at the center of the screen, moves
@@ -466,7 +465,7 @@ and `docs/PROTOCOLS.md`.
 
 | C (`keyboard.h`, `mouse.h`, `v32io.h`)                | C++ (`v32/keyboard.hpp`, `mouse.hpp`, `v32io.hpp`) |
 | ----------------------------------------------------- | -------------------------------------------------- |
-| `v32kbd *kb = v32kbd_init (SECOND_GAMEPAD_PORT);`     | `v32::Keyboard kb( v32::SecondGamepadPort );`      |
+| `v32kbd *kb = v32kbd_init (THIRD_GAMEPAD_PORT);`      | `v32::Keyboard kb( v32::ThirdGamepadPort );`       |
 | `v32kbd_free (&kb);`                                  | — (nothing to free)                                |
 | `v32kbd_probe (&kb);`                                 | `kb.probe();`                                      |
 | `v32kbd_read (&kb)`                                   | `kb.read()`                                        |
@@ -524,8 +523,8 @@ queues up to 64 keys, and follows codepage prefixes, so the same rule as
 above holds: keep frames going. Once a keyboard is attached and connected,
 the default `v32term_key_source` takes typed keys and opens the on-screen
 keyboard only when a gamepad button is pressed, so curses-style programs get
-the keyboard with no other change. `demos/c/rogue` attaches port 1
-(`make KBD_PORT=2` picks another) and `make kbdcheck` plays it in v32sim.
+the keyboard with no other change. `demos/c/rogue` attaches port 2, Gamepad 3
+(`make KBD_PORT=1` picks another) and `make kbdcheck` plays it in v32sim.
 
 ## Examples
 
@@ -533,11 +532,11 @@ the keyboard with no other change. `demos/c/rogue` attaches port 1
 
 | Program          | Devices                          | Shows                                                    |
 | ---------------- | -------------------------------- | -------------------------------------------------------- |
-| `typewriter.cpp` | keyboard, Gamepad 2              | `read()`, shift / caps lock, modifier state              |
-| `paint.cpp`      | mouse, Gamepad 2                 | pointer, bounds, button edges, smooth strokes            |
+| `typewriter.cpp` | keyboard, Gamepad 3              | `read()`, shift / caps lock, modifier state              |
+| `paint.cpp`      | mouse, Gamepad 4                 | pointer, bounds, button edges, smooth strokes            |
 | `monitor.cpp`    | any, all four ports              | `IoDevice` and the raw protocol — a setup/debug tool     |
-| `notepad.cpp`    | keyboard Gamepad 2 + mouse Gamepad 3 | two v32io devices at once                            |
-| `glyphs.cpp`     | keyboard Gamepad 2 (two of its three pages need none) | every BIOS font glyph, how to type them, typed characters vs. keys |
+| `notepad.cpp`    | keyboard Gamepad 3 + mouse Gamepad 4 | two v32io devices at once                            |
+| `glyphs.cpp`     | keyboard Gamepad 3 (two of its three pages need none) | every BIOS font glyph, how to type them, typed characters vs. keys |
 
 `cd demos/cxx/v32io && make` builds them (`v32c++` and the DevTools on the
 `PATH`).
@@ -552,17 +551,17 @@ gamepad, so keyboard and mouse input can be scripted too:
 v32sim's `tools/v32io-script.py` encodes actions with the real protocols.
 
 ```text
-connect 1 1                  # plug a "gamepad" into port id 1 (Gamepad 2)
-connect 2 1                  # ... and one into port id 2 (Gamepad 3)
+connect 2 1                  # plug a "gamepad" into port id 2 (Gamepad 3)
+connect 3 1                  # ... and one into port id 3 (Gamepad 4)
 at 300                       # the standard BIOS hands over around frame 250
-kbd 1 type Hello, World!     # shift added as needed; \n is Enter
-kbd 1 tap f1
-kbd 1 char 233 0x80 20        # typed characters, by BIOS code: é € █ (2 frames each)
-kbd 1 press lctrl
-kbd 1 tap c
-kbd 1 release lctrl
-mouse 2 move 50 -20          # device steps, spread over frames (5 max per frame)
-mouse 2 click left
+kbd 2 type Hello, World!     # shift added as needed; \n is Enter
+kbd 2 tap f1
+kbd 2 char 233 0x80 20        # typed characters, by BIOS code: é € █ (2 frames each)
+kbd 2 press lctrl
+kbd 2 tap c
+kbd 2 release lctrl
+mouse 3 move 50 -20          # device steps, spread over frames (5 max per frame)
+mouse 3 click left
 wait 10
 ```
 

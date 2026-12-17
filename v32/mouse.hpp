@@ -159,7 +159,7 @@ namespace v32
     //
     //  Typical use:
     //
-    //      v32::Mouse mouse( v32::SecondGamepadPort );
+    //      v32::Mouse mouse( v32::FourthGamepadPort );
     //      while( true )
     //      {
     //          mouse.probe();                          // once per frame
