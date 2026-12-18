@@ -1209,7 +1209,8 @@ put: clean
 archive: clean
 	zip -r ../v32cxx-project-$(ARCHDATE).zip * .github .gitignore \
 	    -x 'tools/vircon32/bin/*' 'tools/vircon32/ComputerSoftware/*' 'build/*' 'out/*' \
-	       'obj/*' 'bin/*' 'put/*' 'realcheck.txt' 'counterexamples.txt' '*.zip' '*.patch' '*.DS_Store'
+	       'obj/*' 'bin/*' 'put/*' 'realcheck.txt' 'counterexamples.txt' '*.zip' '*.patch' \
+		   '*.DS_Store' '*.m4a'
 # out/* too: `clean` only removes the files directly in out/, not the directories a
 # `make test` leaves there (out/146, out/147...), and none of it belongs in the archive
 # -r matters: without it, `demos/*` stores only the demos/c and demos/cxx
