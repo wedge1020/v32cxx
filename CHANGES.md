@@ -1,6 +1,14 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261218-dev
+
+- **Docs: V32SYNTH in Spanish and French.** New `docs/SYNTH.es.md` and `docs/SYNTH.fr.md`, translated from
+  `docs/SYNTH.md` (which gains its language-links line); README.es.md and README.fr.md gain the `#tone` section
+  ("Música y efectos de sonido" / "Musique et effets sonores") and the SYNTH row of the documentation table; the Spanish
+  and French `v32c++(1)` pages gain the `#tone` paragraph, pointing at the translated document. Code, commands and
+  identifiers are kept as they are. No code changes.
+
 ## 20261217-dev
 
 - **`#tone NAME "file.tone"`: V32SYNTH** (`src/prescan.c`, `src/v32synth.c`, `inc/v32synth.h`, `v32/synth.hpp`,

@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "17 de diciembre de 2026" "v32c++ 20261217-dev" "Comandos de usuario"
+.TH V32C++ 1 "18 de diciembre de 2026" "v32c++ 20261218-dev" "Comandos de usuario"
 .SH NOMBRE
 v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .SH SINOPSIS
@@ -1535,6 +1535,27 @@ original dada en la indicación (
 .IR .png ", " .wav ,
 la que sea) solo importa para localizar el recurso de origen, no para lo que viaja en
 el cartucho.
+.PP
+.BI "#tone " NOMBRE " \(dq" archivo.tone \(dq
+lee un archivo de V32SYNTH (instrumentos, canciones y efectos de sonido en MML) y
+equivale al reproductor
+.RI ( v32/synth.hpp ),
+un
+.B #sound v32synth_\fIwave\fP
+por cada forma de onda que el programa aún no tiene (el WAV se escribe junto al archivo
+.IR .tone ),
+el banco como tabla en ROM
+.RB ( "const int v32synth_bank_\fINAME\fP[] __attribute__((rom))" )
+y una macro
+.IB NOMBRE _ miembro
+para cada canción, efecto de sonido e instrumento, para
+.BR synth_play ,
+.BR synth_sfx ,
+.BR synth_note ,
+.B synth_update
+y el resto; véase
+.IR docs/SYNTH.es.md .
+Con varios archivos enlazados, el banco se define una vez y los nombres en cada archivo.
 .PP
 Un programa sin ninguna indicación
 .B #texture

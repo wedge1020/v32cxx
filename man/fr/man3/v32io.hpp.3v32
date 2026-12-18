@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32IO.HPP 3v32 "17 décembre 2026" "v32c++ 20261217-dev" "Bibliothèque v32c++"
+.TH V32IO.HPP 3v32 "18 décembre 2026" "v32c++ 20261218-dev" "Bibliothèque v32c++"
 .SH NOM
 v32/v32io.hpp \- v32::IoDevice, un port de manette lu comme des données v32io
 .SH SYNOPSIS

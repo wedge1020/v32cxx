@@ -868,6 +868,15 @@ como se escribió (`textures/ship.vtex`), escribe el XML en el directorio
 del *archivo fuente* y hace que `<binary>` sea la ruta del `.vbin`
 relativa a él.
 
+### Música y efectos de sonido: `#tone` (V32SYNTH)
+
+`#tone tunes "music/chiptune.tone"` lee un archivo de V32SYNTH (instrumentos, canciones y efectos de sonido escritos en
+MML, el formato que comparten v32lua, v32cc, V32BASIC y v32as), añade un `#sound` por cada forma de onda que usa (el WAV
+se escribe junto al `.tone`), coloca las notas en una tabla en ROM y define `tunes_theme`, `tunes_lead`, ... para el
+reproductor de `v32/synth.hpp`: `synth_play(tunes_theme)`, `synth_sfx(tunes_coin)`, `synth_note(...)` y
+`synth_update()` una vez por fotograma. Una canción ocupa 2 palabras por nota en lugar de un largo VSND. Ver
+[`docs/SYNTH.es.md`](docs/SYNTH.es.md).
+
 ### Scripts de compilación
 
 Siempre que se escribe el XML, v32c++ escribe también `Make.sh` (bash) y
@@ -967,6 +976,7 @@ cuando está instalado).
 | [`man/es/man3/`](man/es/man3) | páginas de la sección 3v32 para las cabeceras: `v32c++-headers(3v32)` para empezar, luego `video.hpp`, ..., `v32c++-string`, `v32libc`, `v32curses`, ... |
 | [`docs/V32IO.es.md`](docs/V32IO.es.md) | soporte de teclado y ratón (`v32/keyboard.hpp`, `v32/mouse.hpp`) |
 | [`docs/C_INPUT.es.md`](docs/C_INPUT.es.md) | transpilar C, y la biblioteca de C de `libc/` |
+| [`docs/SYNTH.es.md`](docs/SYNTH.es.md) | `#tone` y `v32/synth.hpp`: música y efectos de sonido con V32SYNTH |
 | [`docs/STRING.es.md`](docs/STRING.es.md) | el `std::string` incorporado |
 | [`docs/GENERICS.es.md`](docs/GENERICS.es.md) | `std::array` y `std::vector` |
 | [`docs/NATIVE_PASSTHROUGH.es.md`](docs/NATIVE_PASSTHROUGH.es.md) | tipos `native` para estructuras de cabeceras de C |

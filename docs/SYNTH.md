@@ -1,5 +1,7 @@
 # V32SYNTH in v32c++: `#tone` and `v32/synth.hpp`
 
+[Spanish version / en español](SYNTH.es.md) | [French version / en français](SYNTH.fr.md) <!-- langlinks -->
+
 V32SYNTH is a tone synth shared by the v32 tools (v32lua, v32cc, v32c++, V32BASIC, v32as): one `.tone` text file holds
 instruments, songs and sound effects; the compiler turns it into a table in ROM plus one short looped sound per waveform,
 and a small player built on the Vircon32 SPU plays it note by note, a frame at a time. A song costs 2 words a note instead

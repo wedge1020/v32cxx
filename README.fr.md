@@ -875,6 +875,14 @@ conserve au contraire le chemin de chaque directive tel qu'écrit
 (`textures/ship.vtex`), écrit le XML dans le répertoire du *fichier source*
 et fait de `<binary>` le chemin du `.vbin` relatif à celui-ci.
 
+### Musique et effets sonores : `#tone` (V32SYNTH)
+
+`#tone tunes "music/chiptune.tone"` lit un fichier V32SYNTH (instruments, morceaux et effets sonores écrits en MML, le
+format que partagent v32lua, v32cc, V32BASIC et v32as), ajoute un `#sound` par forme d'onde utilisée (le WAV est écrit à
+côté du `.tone`), place les notes dans une table en ROM et définit `tunes_theme`, `tunes_lead`, ... pour le lecteur de
+`v32/synth.hpp` : `synth_play(tunes_theme)`, `synth_sfx(tunes_coin)`, `synth_note(...)` et `synth_update()` une fois
+par image. Un morceau coûte 2 mots par note au lieu d'un long VSND. Voir [`docs/SYNTH.fr.md`](docs/SYNTH.fr.md).
+
 ### Scripts de compilation
 
 Chaque fois que le XML est écrit, v32c++ écrit aussi `Make.sh` (bash) et
@@ -974,6 +982,7 @@ de `v32c++` et des DevTools dans le `PATH` ; les jeux C++ utilisent aussi
 | [`man/fr/man3/`](man/fr/man3) | pages de la section 3v32 pour les en-têtes : `v32c++-headers(3v32)` pour commencer, puis `video.hpp`, ..., `v32c++-string`, `v32libc`, `v32curses`, ... |
 | [`docs/V32IO.fr.md`](docs/V32IO.fr.md) | prise en charge du clavier et de la souris (`v32/keyboard.hpp`, `v32/mouse.hpp`) |
 | [`docs/C_INPUT.fr.md`](docs/C_INPUT.fr.md) | transpiler du C, et la bibliothèque C de `libc/` |
+| [`docs/SYNTH.fr.md`](docs/SYNTH.fr.md) | `#tone` et `v32/synth.hpp` : musique et effets sonores avec V32SYNTH |
 | [`docs/STRING.fr.md`](docs/STRING.fr.md) | le `std::string` intégré |
 | [`docs/GENERICS.fr.md`](docs/GENERICS.fr.md) | `std::array` et `std::vector` |
 | [`docs/NATIVE_PASSTHROUGH.fr.md`](docs/NATIVE_PASSTHROUGH.fr.md) | types `native` pour les structures d'en-têtes C |
