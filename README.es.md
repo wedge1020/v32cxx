@@ -49,9 +49,9 @@ Cuatro públicos, un solo proyecto:
    completa.
 
 3. **Una puerta de entrada para C normal.** El compilador de C de Vircon32
-   implementa un subconjunto de C con diversas peculiaridades sintácticas
-   (las declaraciones de arreglos y la sintaxis de declaración de punteros a
-   función, entre otras). Si usas `v32c++` como analizador de entrada, también
+   implementa un subconjunto de C con diversas peculiaridades sintácticas (las
+   declaraciones de arreglos y la sintaxis de declaración de punteros a función,
+   entre otras). Si usas `v32c`/`v32c++` como analizador de entrada, también
    traducirá C normal al dialecto de C de Vircon32 para su compilación,
    reduciendo al mínimo la curva de aprendizaje para empezar a desarrollar.
 
@@ -261,12 +261,12 @@ unifican, las funciones variádicas funcionan, el puntero nulo es 0 y se acepta
 basta para construir el juego de Unix Rogue a partir de sus fuentes
 (`demos/c/rogue`). Ver [`docs/C_INPUT.es.md`](docs/C_INPUT.es.md).
 
-`v32c` es el mismo programa con un segundo nombre, para C: `v32c juego.c` y
-`v32c++ juego.c` hacen hoy exactamente lo mismo (decide la extensión del
+`v32c` es el mismo programa con un segundo nombre, para C: `v32c game.c` y
+`v32c++ game.c` hacen hoy exactamente lo mismo (decide la extensión del
 archivo), y `make`/`cmake` construyen e instalan ambos. Los scripts de
 compilación llaman al nombre con el que ejecutaste. La salida por defecto de un
-archivo C sería él mismo (`juego.c` → `juego.c`), así que sin `-o` v32c++ escribe
-`juego-transpiled.c`, y un `-o` que nombre la entrada es un error.
+archivo C sería él mismo (`game.c` → `game.c`), así que sin `-o` v32c++ escribe
+`game-transpiled.c`, y un `-o` que nombre la entrada es un error.
 
 ## Cabeceras de C++ para la API de Vircon32
 
@@ -347,7 +347,7 @@ Las raíces son las variables de ámbito de archivo que pueden contener un
 puntero (punteros, objetos, `std::vector`, arreglos de ellos: v32c++ emite la
 tabla) y la pila de la máquina desde el puntero de pila hasta su tope, más los
 registros. Toda palabra que apunte dentro de un bloque, a su inicio o a
-cualquier punto interior (`&obj->miembro`, un puntero a la mitad de un
+cualquier punto interior (`&obj->member`, un puntero a la mitad de un
 `new int[10]`, el búfer de un vector), mantiene vivo el bloque y lo que este
 apunta; el propio montón también se examina de forma conservadora. Una
 recolección se ejecuta cuando una asignación no encuentra sitio (y entonces se
@@ -381,13 +381,13 @@ núcleo.
 
 Los programas en C construidos sobre la biblioteca de C de v32c++
 (`libc/v32term.h`) también tienen un lector de v32kbd:
-`v32term_kbd_attach(puerto)` indica en qué puerto de mando está el teclado,
+`v32term_kbd_attach(port)` indica en qué puerto de mando está el teclado,
 `v32term_kbd_getc()` devuelve los caracteres tecleados (con mayúsculas, bloq
-mayús y Ctrl), Enter, Retroceso, Tab, Esc y Supr, y `V32KBD_UP` y similares
-para las flechas y las teclas F, y `v32term_kbd_down(código)` dice si una
-tecla está pulsada. Con uno conectado, el `v32term_getkey` por defecto toma
-las teclas tecleadas y abre el teclado en pantalla solo al pulsar un botón
-del mando. La demo rogue (`demos/c/rogue`) lo usa.
+mayús y Ctrl), Enter, Retroceso, Tab, Esc y Supr, y `V32KBD_UP` y similares para
+las flechas y las teclas F, y `v32term_kbd_down(code)` dice si una tecla está
+pulsada. Una vez enganchado y conectado, el `v32term_getkey` por defecto toma
+las teclas tecleadas y abre el teclado en pantalla solo al pulsar un botón del
+mando. La demo rogue (`demos/c/rogue`) lo usa.
 
 ```cpp
 #include <v32/keyboard.hpp>
@@ -442,7 +442,7 @@ Comprobadas con el transpilador actual y el compilador real de Vircon32
 **Comportamiento en 20261129-dev** (detalles en CHANGES.md):
 
 - Un objeto de clase copiado por valor (`T c = a;`, un parámetro por valor, `return local;`) llama al constructor de copia cuando la clase lo declara; el temporal lo destruye quien llama.
-- `Base::metodo()` dentro de un miembro derivado es una llamada directa, no virtual; un ternario de dos punteros derivados asignado a un puntero base se convierte a la base común; un puntero a función elegido con `?:` funciona en una asignación, un inicializador y un miembro de struct.
+- `Base::method()` dentro de un miembro derivado es una llamada directa, no virtual; un ternario de dos punteros derivados asignado a un puntero base se convierte a la base común; un puntero a función elegido con `?:` funciona en una asignación, un inicializador y un miembro de struct.
 - Sobrecargas: las conversiones aritméticas (`int`/`bool`/`char`/enum hacia y desde `float`) puntúan por debajo de las promociones y por encima de las conversiones de usuario; la coincidencia exacta siempre gana.
 - `--compiler=v32cc` implica el ensamblador `v32as`; las rutas `#texture`/`#sound` se escriben relativas a la carpeta del archivo fuente; las cabeceras del SDK se buscan también junto a un árbol de compilación (`<exe>/../v32`).
 - El `this` sin uso de un método se silencia sin opción; `--yield-func=` acepta el nombre del código fuente; ya no se emiten los ayudantes `v32_new_*`/`v32_delete*` sin uso, los prototipos C++ sin llamadas ni `misc.h` (si nada lo usa).
@@ -541,10 +541,10 @@ Comprobadas con el transpilador actual y el compilador real de Vircon32
   `enum` con ámbito son `Color__Red` (`ns__Color__Red`); un `Red` suelto es un error que dice qué escribir (`'Red' is a scoped enumerator: write 'Color::Red'`) salvo que el nombre
   signifique otra cosa (una variable, una función...), y la
   conversión a `int` se admite sin conversión explícita (más permisivo que C++).
-- **Nombre sobrecargado como valor de un puntero a función**: `int (*p)(float) =
-  over;` elige la sobrecarga con la firma del puntero; si ninguna, o más de una,
-  encaja, es un error, nunca una conjetura. Las funciones miembro como valor de
-  puntero no se admiten.
+- **Nombre sobrecargado como valor de un puntero a función**:
+  `int (*p)(float) = over;` elige la sobrecarga con la firma del puntero; si
+  ninguna, o más de una, encaja, es un error, nunca una conjetura. Las funciones
+  miembro como valor de puntero no se admiten.
 - **`new T*[n]`** (un arreglo de punteros) es almacenamiento simple del tamaño de
   un puntero: sin constructores, sin cabecera de cuenta; `delete[]` lo libera (los
   objetos apuntados siguen siendo del llamador); `new T*[n]{p, q}` asigna los punteros
@@ -654,11 +654,11 @@ flex y bison se usan cuando se encuentran (`-DV32CXX_REGENERATE_PARSER=OFF` los
 omite); en caso contrario, los ya generados `src/parser.c`, `inc/parser.h` y
 `src/lexer.c` se compilan tal cual, de modo que una compilación sencilla solo
 necesita un compilador de C y CMake 3.10+. En **Windows**, construye con
-MinGW-w64 (por ejemplo desde una consola MSYS2 MINGW64, `cmake -S . -B build
--G "MinGW Makefiles"`); MSVC no está soportado (el código usa `getopt_long` y
-`<unistd.h>`). `cpack --config build/CPackConfig.cmake` genera un `.tar.gz`
-(además de `.deb` / `.rpm` donde estén disponibles `dpkg-deb` / `rpmbuild`), o
-un `.zip` en Windows.
+MinGW-w64 (por ejemplo desde una consola MSYS2 MINGW64,
+`cmake -S . -B build -G "MinGW Makefiles"`); MSVC no está soportado (el código
+usa `getopt_long` y `<unistd.h>`). `cpack --config build/CPackConfig.cmake`
+genera un `.tar.gz` (además de `.deb` / `.rpm` donde estén disponibles
+`dpkg-deb` / `rpmbuild`), o un `.zip` en Windows.
 
 ## Verificación con la cadena de herramientas real
 
@@ -679,33 +679,40 @@ su recuento de errores antes de detenerse; la comprobación exige 0 (ver
 reproduce con esa entrada de gamepad guionizada (`tests/119sample.cpp`, la
 prueba de v32io, la usa para el tráfico de teclado y ratón).
 
-`tools/vircon32/build-tools.sh [COMPUTERSOFTWARE]` construye los `compile`, `assemble` y
-`packrom` oficiales en `tools/vircon32/bin/` (con el `tools/oracle/build.sh` de v32sim) y
-escribe `bin/BUILD-INFO`: la ruta de ComputerSoftware usada, el `HEAD` de git de esa copia, la
-ruta de v32sim y la versión del compilador. Antes prueba el compilador nuevo desde un
-directorio temporal y se detiene con su mensaje si no encuentra las cabeceras del SDK (en
-macOS toda la comprobación necesita un v32sim con las correcciones de macOS: `SDL_GetBasePath` en el shim del oráculo, sin `sed -i`).
-`make realcheck` ejecuta antes `build-tools.sh` si falta `tools/vircon32/bin/BUILD-INFO`, y `make clean` borra `tools/vircon32/bin`.
-`make realcheck-v32cc` hace la misma comprobación a través de v32cc: `make
-test` con `--target=v32cc` y luego `V32_CHECK_COMPILER=v32cc
-tools/vircon32/check.sh`, que compila cada programa con `v32cc -S` y lo
-ensambla con `v32as` (ambos del `PATH`, o `V32CC`/`V32AS`; el `assemble`
-oficial con `--standard` si falta `v32as`) antes de empaquetarlo y arrancarlo
-igual. `137program` (una prueba de una peculiaridad del compilador oficial)
-se omite ahí.
-`tools/vircon32/check.sh` (lo que ejecuta
-`make realcheck` tras `make test`) muestra el compilador que usa, **rechaza un `bin/` sin
-`BUILD-INFO`** (construido por un `build-tools.sh` antiguo) y pide
-reconstruirlo, y avisa si la copia de ComputerSoftware ha avanzado desde la construcción. Hoy
-compila y ensambla 241 programas (4 no se empaquetan: sus recursos `#texture`/`#sound` no están
-en `tests/`) y ejecuta 172 cartuchos con autocomprobación, entre ellos las construcciones
-`--alloc=arena` y `--alloc=gc` de `tests/real_variants.txt` (`nombre fuente opciones`: añade allí
-las variantes de una muestra que reserve memoria). `tools/prune-release.sh [--apply]` es el
-limpiador de versiones: por omisión solo simula; lista (y con `--apply` elimina, con `git rm`
-para lo versionado) clones antiguos, copias privadas de las herramientas de v32sim, scripts de
+`tools/vircon32/build-tools.sh [COMPUTERSOFTWARE]` construye los `compile`,
+`assemble` y `packrom` oficiales en `tools/vircon32/bin/` (con el
+`tools/oracle/build.sh` de v32sim) y escribe `bin/BUILD-INFO`: la ruta de
+ComputerSoftware usada, el `HEAD` de git de esa copia, la ruta de v32sim y la
+versión del compilador. Antes prueba el compilador nuevo desde un directorio
+temporal y se detiene con su mensaje si no encuentra las cabeceras del SDK (en
+macOS toda la comprobación necesita un v32sim con las correcciones de macOS:
+`SDL_GetBasePath` en el shim del oráculo, sin `sed -i`). `make realcheck`
+ejecuta antes `build-tools.sh` si falta `tools/vircon32/bin/BUILD-INFO`, y
+`make clean` borra `tools/vircon32/bin`. `make realcheck-v32cc` hace la misma
+comprobación a través de v32cc: `make test` con `--target=v32cc` y luego
+`V32_CHECK_COMPILER=v32cc tools/vircon32/check.sh`, que compila cada programa
+con `v32cc -S` y lo ensambla con `v32as` (ambos del `PATH`, o `V32CC`/`V32AS`;
+el `assemble` oficial con `--standard` si falta `v32as`) antes de empaquetarlo y
+arrancarlo igual. `137program` (una prueba de una peculiaridad del compilador
+oficial) se omite ahí. `tools/vircon32/check.sh` (lo que ejecuta
+`make realcheck` tras `make test`) muestra el compilador que usa, **rechaza un
+`bin/` sin `BUILD-INFO`** (construido por un `build-tools.sh` antiguo) y pide
+reconstruirlo, y avisa si la copia de ComputerSoftware ha avanzado desde la
+construcción. Hoy compila y ensambla 241 programas (4 no se empaquetan: sus
+recursos `#texture`/`#sound` no están en `tests/`) y ejecuta 172 cartuchos con
+autocomprobación, entre ellos las construcciones `--alloc=arena` y `--alloc=gc`
+de `tests/real_variants.txt` (`name source flags`, es decir, nombre, fuente y
+opciones: añade allí las variantes de una muestra que reserve memoria).
+`tools/prune-release.sh [--apply]` es el limpiador de versiones: por omisión
+solo simula; lista (y con `--apply` elimina, con `git rm` para lo versionado)
+clones antiguos, copias privadas de las herramientas de v32sim, scripts de
 construcción, informes de bison y restos de editor.
 
-Ejecutar, perfilar y capturar pantallas de cartuchos es cosa de **v32sim**, el lugar único para ello: `build-tools.sh` y `check.sh` solo llaman a su `tools/oracle/build.sh` (los `compile`, `assemble` y `packrom` oficiales) y a su `tools/v32sim-selfcheck.sh`. `V32SIM_HOME` apunta a una copia de v32sim (por omisión `../v32sim`, y si no `../v32sim.git`). Las fuentes de ComputerSoftware se buscan igual (`../ComputerSoftware`, y si no `../ComputerSoftware.git`, o la ruta dada a `build-tools.sh`); sin ninguna, se clona una en `../ComputerSoftware` en el commit verificado, nunca dentro de este proyecto. `V32_ORACLE=1 make realcheck` ejecuta las muestras en la lógica de consola oficial como segunda opinión. Lo que daban `v32prof`, `v32shot` y `v32peek` lo dan `--frame-stats`, `--profile-*`, `--dump` y los comandos por lotes de v32sim.
+Ejecutar, perfilar y capturar pantallas de cartuchos es cosa de **v32sim**, el lugar único para ello: `build-tools.sh` y `check.sh` solo llaman a su `tools/oracle/build.sh` (los `compile`, `assemble` y `packrom` oficiales) y a su `tools/v32sim-selfcheck.sh`. Haz que `V32SIM_HOME` apunte a una copia de v32sim (por omisión `../v32sim` junto a este proyecto, y si no `../v32sim.git`). Las fuentes de ComputerSoftware se buscan igual (`../ComputerSoftware`, y si no `../ComputerSoftware.git`, o la ruta dada a `build-tools.sh`); sin ninguna, se clona una en `../ComputerSoftware` en el commit verificado, nunca dentro de este proyecto. `V32_ORACLE=1 make realcheck` ejecuta en cambio las muestras con autocomprobación en la lógica de consola oficial, como segunda opinión.
+La carga por fotograma, los ciclos por función, las capturas de pantalla y las
+lecturas de RAM que daban `v32prof`, `v32shot` y `v32peek` son ahora
+`--frame-stats`, `--profile-*`, `--dump` y los comandos por lotes de v32sim
+(`docs/V32IO.es.md` tiene un ejemplo).
 
 El `string.h` de la cadena de herramientas es el `c_api/string.h` del propio
 proyecto: `build-tools.sh` lo instala sobre el de las DevTools fijadas, que es
@@ -732,13 +739,13 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `-D name[=value]`, `-U name` | define / elimina la definición de una macro |
 | `-v`, `-vv`, `-vvv` | progreso; más comentarios explicativos en el C generado; más volcados del AST, semánticos y de bajada y el registro de notas de bajada |
 | `-x`, `--no-xml` | no escribe el XML del cartucho |
+| `--xml-preserve-paths` | conserva en el XML las rutas de `#texture`/`#sound` tal como se escribieron, y escribe el XML junto al fuente |
 | `--no-build-scripts` | no escribe scripts de compilación (véase más abajo) |
 | `--build-scripts[=sh,bat,make]` | cuáles escribir: `Make.sh`, `Make.bat`, un `Makefile` de GNU (por defecto `sh,bat`) |
 | `--build-script-dir=DIR` | escribe los scripts en DIR |
 | `-MD`, `-MF FICHERO` | escribe un fichero de dependencias para make (por defecto: la salida con `.d`) |
 | `--title-opt=TEXTO` | título del cartucho optimizado, como una directiva `#titleopt` (y la anula) |
 | `--no-diff-opt-title` | da al cartucho optimizado el mismo título que al normal, sin ` [optimized]` |
-| `--xml-preserve-paths` | conserva en el XML las rutas de `#texture`/`#sound` tal como se escribieron, y escribe el XML junto al fuente |
 | `-b` | transpila una BIOS en lugar de un cartucho |
 | `-g` | escribe un mapa de depuración línea de C / línea de C++, `<salida>.c.debug` |
 | `--compiler=CMD` | el compilador de C que llaman los scripts de compilación (por defecto `compile`, o `$V32CXX_COMPILER`); `v32cc` recibe `-S --target-compat=v32cxx` y, con `-g`, `-g` |
@@ -752,14 +759,14 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | `--no-signed-shift` | imprime `>>` / `>>=` tal como están escritos (el desplazamiento de Vircon32 es lógico; por defecto un desplazamiento con signo se reescribe para que sea aritmético) |
 | `--no-unsigned-ops` | imprime `<`, `>`, `/`, `%` de `unsigned` tal cual (con signo en Vircon32) |
 | `--warn-error[=tipo,...]` | convierte las advertencias de v32c++ en errores (sin archivo de salida, estado 1); `--list-warnings` lista los tipos |
-| `--alloc=malloc\|arena\|gc`, `--no-new-check`, `--heap-words=N`, `--gc-threshold=N` | de dónde sale la memoria de `new`/`new[]`/`std::vector`: el malloc del SDK (por defecto; un `new` sin memoria se detiene con un mensaje, `--no-new-check` lo desactiva), una arena que se libera de golpe o un recolector de basura conservador de marcado y barrido (`<v32/memory.hpp>`); el tamaño del montón en palabras y las palabras asignadas entre recolecciones |
 | `--yield-points[=N]` | inserta `if (get_cycle_counter() > N) yield();` en funciones, bucles y etiquetas (`--yield-func=`, `--yield-counter=`; `__attribute__((no_yield))` lo evita) |
+| `--alloc=malloc\|arena\|gc`, `--no-new-check`, `--heap-words=N`, `--gc-threshold=N` | de dónde sale la memoria de `new`/`new[]`/`std::vector`: el malloc del SDK (por defecto; un `new` sin memoria se detiene con un mensaje, `--no-new-check` lo desactiva), una arena que se libera de golpe o un recolector de basura conservador de marcado y barrido (`<v32/memory.hpp>`); el tamaño del montón en palabras y las palabras asignadas entre recolecciones |
 | `--rename viejo=nuevo` | renombra una función/variable en todo el programa (choques con el SDK) |
 | `--assembler=CMD`, `--assembler-style=stock\|v32as` | ensamblador que nombran Make.sh / Make.bat (por defecto `$V32CXX_ASSEMBLER`, luego `V32CXX_ASSEMBLER` de config.h, luego `assemble`, o `v32as` si `--compiler` es `v32cc`); un nombre que empiece por `v32as` se invoca con `-B -c` / `-B -b` |
-| `--silence-unused-args` | empieza toda función que ignora un parámetro (el `this` de un método que no toca ningún miembro, el argumento de un callback) con un `nombre;` suelto, que el compilador de Vircon32 cuenta como uso: sin la advertencia `argument "x" is not used` (se detiene tras 10). Un poco de código por parámetro |
 | `--mklib lib.v32a` | escribe un índice de biblioteca sobre los archivos fuente dados (ver `docs/C_INPUT.es.md`, *Bibliotecas*) |
 | `-L dir`, `-lname`, `lib.v32a` | enlaza con una biblioteca: solo entran los miembros que el programa necesita |
 | `--allow-undefined` | con varios archivos de entrada, convierte en advertencia, y no en error de enlace, una función o variable `extern` que se usa y nunca se define |
+| `--silence-unused-args` | empieza toda función que ignora un parámetro (el `this` de un método que no toca ningún miembro, el argumento de un callback) con un `nombre;` suelto, que el compilador de Vircon32 cuenta como uso: sin la advertencia `argument "x" is not used` (se detiene tras 10). Un poco de código por parámetro |
 | `--no-inline-containers` | mantiene los accesores de `std::array`/`std::vector` como llamadas |
 | `--version` | imprime la versión y termina |
 
@@ -865,8 +872,10 @@ segundo `.vtex` se espera en `obj/extra/`). Junto al XML se escribe un gemelo
 para la compilación optimizada (`obj/gameOpt.xml`, cuyo `<binary>` es
 `gameOpt.vbin`). `--xml-preserve-paths` conserva en cambio la ruta de cada directiva tal
 como se escribió (`textures/ship.vtex`), escribe el XML en el directorio
-del *archivo fuente* y hace que `<binary>` sea la ruta del `.vbin`
-relativa a él.
+del *archivo fuente* —o en su padre, cuando el fuente está en un directorio
+`src/` cuyo padre tiene (o, mediante `-o`, recibe) un `obj/`, el mismo lugar
+al que van los scripts de compilación— y hace que `<binary>` sea la ruta del
+`.vbin` relativa a él.
 
 ### Música y efectos de sonido: `#tone` (V32SYNTH)
 
@@ -985,8 +994,9 @@ cuando está instalado).
 | [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md) | detalles internos y la historia completa del desarrollo (solo en inglés) |
 | [`docs/TRANSPILER_REPORT.md`](docs/TRANSPILER_REPORT.md) | el informe de carencias del primer port de Space Invaders, con el estado actual (solo en inglés) |
 
-Los documentos están disponibles en inglés, español (`.es.md`) y francés
-(`.fr.md`). Las páginas de manual traducidas viven en `man/es/` y `man/fr/`.
+El README y los documentos de referencia (todos salvo `DESIGN_NOTES.md` y
+`TRANSPILER_REPORT.md`) están disponibles en inglés, español (`.es.md`) y
+francés (`.fr.md`), y las páginas de manual también en `man/es/` y `man/fr/`.
 
 ## Estructura del proyecto
 
@@ -1103,16 +1113,6 @@ propios de v32c++, y luego `v32tools/` (y en Linux / macOS `Vircon32/`) solo si
 no queda nada más en ellos. En Windows, añade
 `C:\Program Files\Vircon32\v32tools` a tu `PATH`, como con las DevTools.
 
-`make install` / `make uninstall` copian en cambio solo el binario a `~/bin`.
-Los valores por defecto de instalación de la compilación con Makefile (el
-directorio de cabeceras, los nombres de las variables de entorno, algunos
-límites) viven en [`inc/config.h`](inc/config.h); cámbialos allí y recompila, o
-sobrescríbelos al construir:
-
-```sh
-make CFLAGS="-Wall -Wextra -g -Iinc -MMD -MP -DV32CXX_INCLUDE_PATH='\"/opt/v32tools/include/v32c++\"'"
-```
-
 **Idioma de la documentación.** Por defecto, ambas compilaciones instalan los
 documentos en todos los idiomas (`README.md`, `README.es.md`, `README.fr.md`,
 `docs/V32IO.es.md`, ...) y las páginas de manual en inglés más las traducidas
@@ -1127,6 +1127,16 @@ páginas de manual en ese idioma directamente en `man1` y `man3`.
 `DEST_LANG=en` instala solo los documentos y las páginas de manual en inglés.
 Las páginas del SDK de Vircon32 (`man/vircon32/`) existen solo en inglés y se
 instalan siempre.
+
+`make install` / `make uninstall` copian en cambio solo el binario a `~/bin`.
+Los valores por defecto de instalación de la compilación con Makefile (el
+directorio de cabeceras, los nombres de las variables de entorno, algunos
+límites) viven en [`inc/config.h`](inc/config.h); cámbialos allí y recompila, o
+sobrescríbelos al construir:
+
+```sh
+make CFLAGS="-Wall -Wextra -g -Iinc -MMD -MP -DV32CXX_INCLUDE_PATH='\"/opt/v32tools/include/v32c++\"'"
+```
 
 ## Versionado
 

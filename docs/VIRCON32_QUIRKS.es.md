@@ -142,14 +142,15 @@ conocidas» del README.
   alcance aquí, están ahora TAMBIÉN implementados (una ronda posterior) — véanse
   los comentarios de gramática de `var_decl` y `AST_INIT_LIST` de ast.h. La
   sintaxis del VALOR de la lista de inicializadores en sí (`{1, 2, 3}`) es
-  posicional, no la designada de C99 — con el mismo razonamiento que la elección
-  de sintaxis de conversión de la entrada 4 más abajo: menos piezas
+  posicional, no la designada de C99 (v32c++ acepta ahora los designadores de C99
+  en su ENTRADA y los escribe en forma posicional) — con el mismo razonamiento que
+  la elección de sintaxis de conversión de la entrada 4 más abajo: menos piezas
   independientes de sintaxis específica de Vircon32 sin confirmar en las que
   equivocarse a la vez. Esa pieza concreta está SIN CONFIRMAR en el momento de
   escribir esto (toda esta ronda posterior se escribió sin bison disponible, la
   misma limitación que el trabajo original de los declaradores de arreglo) —
-  necesita la propia compilación de Matthew, como todo cambio de gramática en
-  este proyecto antes de darse por asentado.
+  necesita la propia compilación de Matthew, como todo cambio de gramática en este
+  proyecto antes de darse por asentado.
 - **Dónde**: `print_type()` (codegen.c) emite `ElementType [N]` para un nodo
   `AST_ARRAY_TYPE`; cada punto de llamada ya añade después el nombre de la
   variable igual que con cualquier otro tipo, de modo que ningún llamador
@@ -725,10 +726,12 @@ del C++ corriente.
   construye con `--no-signed-shift` para imprimir cada `>>` tal como está escrito
   (entonces un operando negativo desplaza lógicamente, como antes;
   `tests/137sample.cpp`).
-- `<`, `>`, `<=`, `>=`, `/` y `%` de `unsigned` también se reescriben (inversión del
-  bit de signo, ayudas `__v32_udiv`/`__v32_umod`); `--no-unsigned-ops` lo desactiva
-  (`tests/167sample.c`). **No hecho**: la conversión de `unsigned` a flotante por
-  encima de INT_MAX lo sigue leyendo como negativo (el analizador léxico avisa una vez).
+- `<`, `>`, `<=`, `>=`, `/` y `%` de `unsigned` también se reescriben (inversión
+  del bit de signo en las comparaciones, ayudas `__v32_udiv`/`__v32_umod`
+  construidas en el AST, un desplazamiento o una máscara para una constante
+  potencia de dos); `--no-unsigned-ops` lo desactiva (`tests/167sample.c`). **No
+  hecho**: la conversión de `unsigned` a flotante por encima de INT_MAX lo sigue
+  leyendo como negativo (el analizador léxico avisa una vez).
 - Destino estándar: nada que hacer. `tests/136sample.cpp` (C++),
   `tests/138sample.c` (C) y `tests/137sample.cpp` (la opción) comprueban todo esto
   en el emulador, incluidos valores impares negativos, INT_MIN, un efecto

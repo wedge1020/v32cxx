@@ -538,8 +538,8 @@ même règle que plus haut s'applique donc : il faut que les images continuent.
 Une fois un clavier attaché et branché, le `v32term_key_source` par défaut
 prend les touches tapées et n'ouvre le clavier à l'écran qu'à l'appui d'un
 bouton de la manette, si bien que les programmes de style curses ont le
-clavier sans autre changement. `demos/c/rogue` utilise le port 2, Gamepad 3 (`make
-KBD_PORT=1` en choisit un autre) et `make kbdcheck` y joue dans v32sim.
+clavier sans autre changement. `demos/c/rogue` utilise le port 2, Gamepad 3
+(`make KBD_PORT=1` en choisit un autre) et `make kbdcheck` y joue dans v32sim.
 
 ## Exemples
 
@@ -582,7 +582,7 @@ wait 10
 
 ```sh
 $V32SIM_HOME/tools/v32io-script.py actions.txt > script.txt
-$V32SIM_HOME/tools/oracle/bin/v32shot tools/vircon32/bin/StandardBios.v32 game.v32 script.txt shot 400
+$V32SIM_HOME/tools/oracle/bin/v32shot tools/vircon32/bin/StandardBios.v32 game.v32 script.txt shot 400   # built by v32sim's tools/oracle/build.sh
 ```
 
 `tests/119sample.cpp` est un test auto-vérifiant de tout l'en-tête piloté de cette

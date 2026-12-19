@@ -6,6 +6,8 @@
 - **Fix (V32SYNTH)**: a bracket ends an instrument's name. `[c @maj]2 d` and `@maj[c]2` were written out as `@majd` and `@majc` and refused as unknown instruments.
 - **V32SYNTH: eight soft waves**: `wave=epiano`, `organ`, `strings`, `reed`, `flute`, `brass`, `marimba` and `choir`, mellower than `saw` and the pulses. They follow the old waves in the list, so every existing `.tone` file gives the same data. Documented in `docs/SYNTH.md` (en/es/fr). The same `v32synth.c` and `v32synth.h` as in v32lua 20261219-dev.
 
+- **Docs: Spanish and French brought in line with the English.** README.es.md / README.fr.md: the `--xml-preserve-paths` clause on sources in `src/` (the XML goes in the parent when it has, or via `-o` gets, an `obj/`), the details of "Checking with the real toolchain", the option table and Installing in the English order, `game.c` / `v32c` names, inline code kept in English. `docs/C_INPUT.*`: sections in the English order and the missing details of the low-level helpers table. `docs/V32IO.*`: a missing code comment and "once attached and connected". `docs/VIRCON32_QUIRKS.*`: quirks 2, 14, 24 (French said the unsigned operations are done unsigned) and 29. No code changes.
+
 ## 20261218-dev
 
 - **Docs: V32SYNTH in Spanish and French.** New `docs/SYNTH.es.md` and `docs/SYNTH.fr.md`, translated from

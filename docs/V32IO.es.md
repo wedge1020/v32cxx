@@ -528,20 +528,20 @@ teclado v32kbd sin las cabeceras de C++:
 
 | Llamada | Hace |
 | ------- | ---- |
-| `v32term_kbd_attach(puerto)` | escucha en el puerto de mando 0 a 3, normalmente 1 (`-1` lo detiene) |
+| `v32term_kbd_attach(port)` | escucha en el puerto de mando 0 a 3, normalmente 1 (`-1` lo detiene) |
 | `v32term_kbd_connected()` | si hay un mando conectado en ese puerto |
 | `v32term_kbd_getc()` | la siguiente tecla, o 0: caracteres 32 a 255 (con mayúsculas, bloq mayús y Ctrl aplicados), `'\n'`, 8, 9, 27, 127, `V32KBD_UP`/`DOWN`/`LEFT`/`RIGHT`, `V32KBD_F(n)`, más `V32KBD_SHIFTED` en una flecha o tecla F con mayúsculas |
 | `v32term_kbd_pending()`, `v32term_kbd_flush()` | teclas en cola |
-| `v32term_kbd_down(código)` | si esa tecla (un código v32kbd) está pulsada |
+| `v32term_kbd_down(code)` | si esa tecla (un código v32kbd) está pulsada |
 
-El lector sondea una vez por fotograma desde `v32term_flush()`/`v32term_frame()`,
-guarda hasta 64 teclas en cola y sigue los prefijos de página de códigos, así
-que vale la misma regla de arriba: que los fotogramas sigan corriendo. Con un
-teclado conectado, el `v32term_key_source` por defecto toma las teclas
-tecleadas y abre el teclado en pantalla solo al pulsar un botón del mando,
-así que los programas de estilo curses reciben el teclado sin otro cambio.
-`demos/c/rogue` usa el puerto 2, Gamepad 3 (`make KBD_PORT=1` elige otro), y
-`make kbdcheck` lo juega en v32sim.
+El lector sondea una vez por fotograma desde
+`v32term_flush()`/`v32term_frame()`, guarda hasta 64 teclas en cola y sigue los
+prefijos de página de códigos, así que vale la misma regla de arriba: que los
+fotogramas sigan corriendo. Una vez enganchado y conectado un teclado, el
+`v32term_key_source` por defecto toma las teclas tecleadas y abre el teclado en
+pantalla solo al pulsar un botón del mando, así que los programas de estilo
+curses reciben el teclado sin otro cambio. `demos/c/rogue` usa el puerto 2,
+Gamepad 3 (`make KBD_PORT=1` elige otro), y `make kbdcheck` lo juega en v32sim.
 
 ## Ejemplos
 
@@ -583,7 +583,7 @@ wait 10
 
 ```sh
 $V32SIM_HOME/tools/v32io-script.py actions.txt > script.txt
-$V32SIM_HOME/tools/oracle/bin/v32shot tools/vircon32/bin/StandardBios.v32 game.v32 script.txt shot 400
+$V32SIM_HOME/tools/oracle/bin/v32shot tools/vircon32/bin/StandardBios.v32 game.v32 script.txt shot 400   # built by v32sim's tools/oracle/build.sh
 ```
 
 `tests/119sample.cpp` es una prueba con autocomprobación de toda la cabecera
@@ -593,15 +593,15 @@ originales en C, que decodifican a partir de él los mismos 110 eventos de tecla
 posiciones de ratón.
 
 `tests/131sample.cpp` hace lo mismo para los caracteres escritos: decodificación
-de prefijo y carga (incluidas cargas iguales a los códigos de prefijo), el tiempo
-de espera, un prefijo que se encuentra con una desconexión / reconexión,
-`read()` + `glyph()`, y `read_event()` omitiendo caracteres. `kbd <port> char
-<code>...` envía caracteres como lo hacen el adaptador y el emulador; `connect
-<port> 0` y luego `1` simula una reconexión (el dispositivo nuevo empieza de
-cero). La demo `glyphs` tiene su propio guion, `demos/cxx/v32io/glyphs.actions`,
-que reproduce una sesión de escritura para poder fotografiar sus tres páginas con
-`v32shot` sin un teclado; las capturas de pantalla de `demos/cxx/v32io/images/`
-salieron de ahí.
+de prefijo y carga (incluidas cargas iguales a los códigos de prefijo), el
+tiempo de espera, un prefijo que se encuentra con una desconexión / reconexión,
+`read()` + `glyph()`, y `read_event()` omitiendo caracteres.
+`kbd <port> char <code>...` envía caracteres como lo hacen el adaptador y el
+emulador; `connect <port> 0` y luego `1` simula una reconexión (el dispositivo
+nuevo empieza de cero). La demo `glyphs` tiene su propio guion,
+`demos/cxx/v32io/glyphs.actions`, que reproduce una sesión de escritura para
+poder fotografiar sus tres páginas con `v32shot` sin un teclado; las capturas de
+pantalla de `demos/cxx/v32io/images/` salieron de ahí.
 
 ---
 

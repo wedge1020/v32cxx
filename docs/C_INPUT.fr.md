@@ -131,6 +131,49 @@ Les fonctions propres au SDK parlent toujours en -1 (`malloc` le renvoie en cas
 d'échec). `libc/` enveloppe celles qu'appelle un programme C ; ne passez pas
 directement un pointeur nul C à une fonction du SDK.
 
+## La bibliothèque C
+
+`libc/` contient la tranche de la bibliothèque standard dont Rogue avait besoin,
+plus curses, écrite en C et transpilée avec le programme :
+
+    v32c++ -I <v32c++>/libc ... program.c
+
+(sans `-I` une fois v32c++ installé : l'entrée en C cherche aussi dans le
+`libc/` du répertoire d'en-têtes installé,
+`/usr/local/Vircon32/v32tools/include/v32c++/libc` par défaut), avec
+`#include <v32libc.c>` (et `<v32curses.c>`) une seule fois dans l'unique
+fichier du programme. Voir `libc/v32libc.h`.
+
+| Partie | Ce qu'elle apporte à un programme C |
+|---|---|
+| `v32libc.c` | la famille `printf`, `sscanf`, `malloc`/`free` avec un pointeur nul C, les fonctions de chaînes et de ctype qui manquent au SDK, `time`/`localtime`, `exit` (attend START, puis redémarre la cartouche), `strerror` |
+| `v32term.c` | Un écran de texte 80x24 de cellules 8x15 dessinées avec la police du BIOS, avec couleur, vidéo inverse et les blocs d'ombrage (caractères 17-20) ; lecture de la manette ; un clavier à l'écran ; un lecteur de clavier v32kbd de v32io (`v32term_kbd_*`) |
+| `v32curses.c` | curses sur cet écran : fenêtres, `move`/`addch`/`printw`/`mvwinch`, `getch`, rafraîchissement |
+| `v32file.c` | Fichiers sur la carte mémoire : `fopen`, `fread`, `fwrite`, `getc`, `putc`, `fclose`, `rewind`, `fseek`, `remove`, `rename`, `unlink`, `stat` |
+
+### Fichiers sur la carte mémoire
+
+Les 20 premiers mots de la carte sont la signature de jeu qu'écrit tout jeu
+Vircon32 (`v32file_signature`, définie par le programme). Viennent ensuite un
+répertoire de 8 fichiers nommés et les fichiers eux-mêmes, chacun une suite
+contiguë de mots. Un fichier ouvert est conservé en entier en RAM et réécrit à la
+fermeture, au vidage ou au rembobinage, de sorte que les fichiers peuvent
+changer de taille librement. Une carte absente ou appartenant à un autre jeu
+n'est jamais écrite : `fopen` échoue et `errno` dit pourquoi. Une carte vierge
+est formatée à la première écriture.
+
+Les tailles sont en mots : `sizeof(int) == sizeof(char) == 1`. Le code qui écrit
+« les 4 octets d'un int » (`fwrite(&n, 1, 4, f)`) lit et écrit trois mots
+au-delà de la variable ; il doit dire `sizeof n`. C'est le seul genre de
+changement dont le code de sauvegarde de Rogue a eu besoin.
+
+### Une ligne de commande
+
+`main(argc, argv)` reçoit `argc == 1` sauf si le programme définit
+`char **v32_main_args(int *argc, char **argv)`, que v32c++ appelle alors en tête
+de `main`. L'écran-titre de Rogue est cette fonction : ses entrées de menu
+représentent `rogue`, `rogue -r` et `rogue -s`.
+
 ## Lier plusieurs fichiers
 
     v32c main.c kernel.c lib.c -o prog.c
@@ -200,59 +243,16 @@ membre sur la ligne de commande ne gêne pas (il n'est pas pris deux fois).
   de liens exécutent, comme seconde copie du programme, pour lire les symboles
   des fichiers.
 
-## La bibliothèque C
-
-`libc/` contient la tranche de la bibliothèque standard dont Rogue avait besoin,
-plus curses, écrite en C et transpilée avec le programme :
-
-    v32c++ -I <v32c++>/libc ... program.c
-
-(sans `-I` une fois v32c++ installé : l'entrée en C cherche aussi dans le
-`libc/` du répertoire d'en-têtes installé,
-`/usr/local/Vircon32/v32tools/include/v32c++/libc` par défaut), avec
-`#include <v32libc.c>` (et `<v32curses.c>`) une seule fois dans l'unique
-fichier du programme. Voir `libc/v32libc.h`.
-
-| Partie | Ce qu'elle apporte à un programme C |
-|---|---|
-| `v32libc.c` | la famille `printf`, `sscanf`, `malloc`/`free` avec un pointeur nul C, les fonctions de chaînes et de ctype qui manquent au SDK, `time`/`localtime`, `exit` (attend START, puis redémarre la cartouche), `strerror` |
-| `v32term.c` | Un écran de texte 80x24 de cellules 8x15 dessinées avec la police du BIOS, avec couleur, vidéo inverse et les blocs d'ombrage (caractères 17-20) ; lecture de la manette ; un clavier à l'écran ; un lecteur de clavier v32kbd de v32io (`v32term_kbd_*`) |
-| `v32curses.c` | curses sur cet écran : fenêtres, `move`/`addch`/`printw`/`mvwinch`, `getch`, rafraîchissement |
-| `v32file.c` | Fichiers sur la carte mémoire : `fopen`, `fread`, `fwrite`, `getc`, `putc`, `fclose`, `rewind`, `fseek`, `remove`, `rename`, `unlink`, `stat` |
-
-### Fichiers sur la carte mémoire
-
-Les 20 premiers mots de la carte sont la signature de jeu qu'écrit tout jeu
-Vircon32 (`v32file_signature`, définie par le programme). Viennent ensuite un
-répertoire de 8 fichiers nommés et les fichiers eux-mêmes, chacun une suite
-contiguë de mots. Un fichier ouvert est conservé en entier en RAM et réécrit à la
-fermeture, au vidage ou au rembobinage, de sorte que les fichiers peuvent
-changer de taille librement. Une carte absente ou appartenant à un autre jeu
-n'est jamais écrite : `fopen` échoue et `errno` dit pourquoi. Une carte vierge
-est formatée à la première écriture.
-
-Les tailles sont en mots : `sizeof(int) == sizeof(char) == 1`. Le code qui écrit
-« les 4 octets d'un int » (`fwrite(&n, 1, 4, f)`) lit et écrit trois mots
-au-delà de la variable ; il doit dire `sizeof n`. C'est le seul genre de
-changement dont le code de sauvegarde de Rogue a eu besoin.
-
-### Une ligne de commande
-
-`main(argc, argv)` reçoit `argc == 1` sauf si le programme définit
-`char **v32_main_args(int *argc, char **argv)`, que v32c++ appelle alors en tête
-de `main`. L'écran-titre de Rogue est cette fonction : ses entrées de menu
-représentent `rogue`, `rogue -r` et `rogue -s`.
-
 ## Aides bas niveau
 
 | Vous écrivez | v32c++ fait |
 |---|---|
-| `__builtin_frame_address(0)`, `__builtin_return_address(0)` | Lit la chaîne de cadres du compilateur (`[BP]` = BP de l'appelant, `[BP+1]` = adresse de retour). |
-| `asm { "mov R1, {&buf}" }`, `{&func}`, `{*p}` | `{&x}` devient une variable locale cachée `int *__v32_a_x = &x;` avant l'asm (garde en vie une fonction que seul l'asm nomme) ; `{*p}`, un `int __v32_d_p = *p;` caché. |
+| `__builtin_frame_address(0)`, `__builtin_return_address(0)` (niveaux 0 et au-delà) | Lit la chaîne de cadres du compilateur (`[BP]` = BP de l'appelant, `[BP+1]` = adresse de retour) ; une fonction auxiliaire cachée `__v32_get_bp` est ajoutée quand un fichier les utilise. |
+| `asm { "mov R1, {&buf}" }`, `{&func}`, `{*p}` | Le compilateur du SDK n'interpole que des variables simples. `{&x}` devient une variable locale cachée `int *__v32_a_x = &x;` avant l'asm (garde en vie une fonction que seul l'asm nomme) ; `{*p}`, un `int __v32_d_p = *p;` caché. |
 | `const int t[] __attribute__((rom)) = {...};` (portée fichier ; littéraux entiers, caractère ou flottants) | Les données sont émises comme données d'assembleur dans l'image du programme derrière une fonction cachée `int *__v32_rom_t(void)` ; chaque usage de `t` devient cet appel, `sizeof(t)` le nombre d'éléments. Lecture seule ; le reste est signalé (`-Wrom`) et reste global normal. |
 | `<`, `>`, `<=`, `>=`, `/`, `%` d'`unsigned` | Faits en non signé (`--no-unsigned-ops` les imprime tels quels). |
-| `--rename ancien=nouveau` | Renomme fonction, variable ou paramètre dans tout le programme, pour les noms qui heurtent le SDK. Les en-têtes du SDK définissent leurs fonctions : une fonction C que `misc.h` (ajouté pour `new` et `--alloc`) ou `video.h` (ajouté pour `--alloc`) définit aussi est une erreur nommant l'en-tête (QUIRKS #38). |
-| `--yield-points[=N]` | Insère `if (get_cycle_counter() > N) yield();` à l'entrée des fonctions, corps de boucle et étiquettes (`--yield-func=`, `--yield-counter=`) ; `__attribute__((no_yield))`, fonctions avec asm et aides `__v32_*` ignorées. |
+| `--rename ancien=nouveau` | Renomme fonction, variable ou paramètre dans tout le programme, pour les noms qui heurtent le SDK (les membres de structures ne sont pas touchés). Les en-têtes du SDK définissent leurs fonctions : une fonction C que `misc.h` (ajouté pour `new` et `--alloc`) ou `video.h` (ajouté pour `--alloc`) définit aussi est une erreur nommant l'en-tête (QUIRKS #38). |
+| `--yield-points[=N]` | Insère `if (get_cycle_counter() > N) yield();` à l'entrée des fonctions, corps de boucle et étiquettes (`--yield-func=`, `--yield-counter=` renomment les deux fonctions) ; `__attribute__((no_yield))`, fonctions avec asm et aides `__v32_*` ignorées. |
 | `--warn-error[=type,...]`, `--list-warnings` | Transforme les avertissements de v32c++ (ou seulement les types listés) en échec sans fichier de sortie. |
 
 ## Limites

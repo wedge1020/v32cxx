@@ -134,17 +134,18 @@ exceptions, la RTTI, l'héritage multiple, `constexpr`, les lambdas,
 - **Statut** : CONFIRMÉ avec le vrai compilateur — construction, transpilation et
   compilation propres du test utilisant des tableaux (`tests/sample26.c`, rapport de
   Matthew). Les paramètres de fonction (dégénérescence en pointeur) et les listes
-  d'initialisation de tableau (`= {1, 2, 3}`), tous deux exclus du périmètre à l'origine,
-  sont maintenant AUSSI implémentés (un tour ultérieur) — voir les commentaires de
-  grammaire de `var_decl` et `AST_INIT_LIST` dans ast.h. La syntaxe de la VALEUR de la
-  liste d'initialisation elle-même (`{1, 2, 3}`) est positionnelle, et non la syntaxe
-  désignée du C99 — avec le même raisonnement que le choix de syntaxe de cast de
-  l'entrée 4 ci-dessous : moins de morceaux indépendants de syntaxe propre à Vircon32 non
-  confirmée sur lesquels se tromper à la fois. Ce morceau précis est NON CONFIRMÉ au
-  moment de l'écriture (tout ce tour ultérieur a été écrit sans bison disponible, la même
-  limitation que le travail d'origine sur les déclarateurs de tableau) — il a besoin de la
-  propre compilation de Matthew, comme tout changement de grammaire de ce projet avant
-  d'être tenu pour acquis.
+  d'initialisation de tableau (`= {1, 2, 3}`), tous deux exclus du périmètre à
+  l'origine, sont maintenant AUSSI implémentés (un tour ultérieur) — voir les
+  commentaires de grammaire de `var_decl` et `AST_INIT_LIST` dans ast.h. La syntaxe de
+  la VALEUR de la liste d'initialisation elle-même (`{1, 2, 3}`) est positionnelle, et
+  non la syntaxe désignée du C99 (v32c++ accepte désormais les désignateurs C99 en
+  ENTRÉE et les écrit sous forme positionnelle) — avec le même raisonnement que le choix
+  de syntaxe de cast de l'entrée 4 ci-dessous : moins de morceaux indépendants de
+  syntaxe propre à Vircon32 non confirmée sur lesquels se tromper à la fois. Ce morceau
+  précis est NON CONFIRMÉ au moment de l'écriture (tout ce tour ultérieur a été écrit
+  sans bison disponible, la même limitation que le travail d'origine sur les
+  déclarateurs de tableau) — il a besoin de la propre compilation de Matthew, comme tout
+  changement de grammaire de ce projet avant d'être tenu pour acquis.
 - **Où** : `print_type()` (codegen.c) émet `ElementType [N]` pour un nœud
   `AST_ARRAY_TYPE` ; chaque site d'appel ajoute ensuite le nom de la variable comme pour
   tout autre type, de sorte qu'aucun appelant n'a eu besoin de changer une fois que
@@ -565,25 +566,27 @@ protéger comme valeur par défaut.
     tour ultérieur, après qu'une vraie exécution du compilateur Vircon32 l'a transformé
     d'un avertissement gcc en un véritable rapport d'erreur** : ce projet ne MODÉLISE
     toujours pas la const-correction sur le receveur `this` d'une méthode (il n'y a pas
-    d'erreur pour l'appel d'une méthode non const via une référence const au départ — voir
-    l'entrée sur `const` dans la propre liste « ce qui n'existe pas encore » du README),
-    mais le transfert d'un `const Shape &`/`const Shape *` comme receveur d'une méthode non
-    const reçoit maintenant un cast explicite retirant le const (`Shape__area__void((Shape
-    *)s)`) au lieu d'une simple affectation de pointeur sans cast. gcc ne donnait à cela
-    qu'un AVERTISSEMENT `-Wdiscarded-qualifiers` (`const struct Vector2D *` passé là où un
-    simple `struct Vector2D *this` est attendu) ; le vrai compilateur de Vircon32 le rejette
-    CATÉGORIQUEMENT (« cannot assign const struct Shape* to struct Shape*: discards const
-    qualifier »), une erreur de type dure, confirmée directement avec le
+    d'erreur pour l'appel d'une méthode non const via une référence const au départ —
+    voir l'entrée sur `const` dans la propre liste « ce qui n'existe pas encore » du
+    README), mais le transfert d'un `const Shape &`/`const Shape *` comme receveur d'une
+    méthode non const reçoit maintenant un cast explicite retirant le const
+    (`Shape__area__void((Shape *)s)`) au lieu d'une simple affectation de pointeur sans
+    cast. gcc ne donnait à cela qu'un AVERTISSEMENT `-Wdiscarded-qualifiers`
+    (`const struct Vector2D *` passé là où un simple `struct Vector2D *this` est
+    attendu) ; le vrai compilateur de Vircon32 le rejette CATÉGORIQUEMENT (« cannot
+    assign const struct Shape* to struct Shape*: discards const qualifier »), une erreur
+    de type dure, confirmée directement avec le
     `getArea(const Shape &s) { return s.area(); }` de `tests/sample68.cpp`. Corrigé dans
-    `cast_receiver_if_needed` (`lower.c`) : le cast que cette fonction insérait déjà pour
-    une DISCORDANCE classe de base/dérivée est maintenant AUSSI inséré chaque fois que
-    l'objet transmis est qualifié const alors que le `this` injecté de la méthode cible ne
-    l'est pas (une méthode const recevant un objet const n'a besoin d'aucun cast — les deux
-    côtés concordent déjà, vérifié via le type du paramètre `this` de la cible,
-    `receiver_type_is_const`). C'est la correction honnête étant donné le choix délibéré de
-    ce projet de ne pas imposer la const-correction — elle fait réellement COMPILER le cas
-    permis mais non vérifié, comme le ferait un `const_cast` explicite en vrai C++, au lieu
-    de commencer à rejeter du code que ce projet n'a jamais rejeté auparavant.
+    `cast_receiver_if_needed` (`lower.c`) : le cast que cette fonction insérait déjà
+    pour une DISCORDANCE classe de base/dérivée est maintenant AUSSI inséré chaque fois
+    que l'objet transmis est qualifié const alors que le `this` injecté de la méthode
+    cible ne l'est pas (une méthode const recevant un objet const n'a besoin d'aucun
+    cast — les deux côtés concordent déjà, vérifié via le type du paramètre `this` de la
+    cible, `receiver_type_is_const`). C'est la correction honnête étant donné le choix
+    délibéré de ce projet de ne pas imposer la const-correction — elle fait réellement
+    COMPILER le cas permis mais non vérifié, comme le ferait un `const_cast` explicite
+    en vrai C++, au lieu de commencer à rejeter du code que ce projet n'a jamais rejeté
+    auparavant.
 - **Vérifié de bout en bout**, pas seulement contrôlé à l'analyse : avec une vraie chaîne
   d'outils bison+flex construite à partir des sources dans le propre bac à sable de ce tour
   (flex n'y était pas disponible auparavant ; voir `docs/DESIGN_NOTES.md`),
@@ -673,9 +676,11 @@ protéger comme valeur par défaut.
   imprimer chaque `>>` tel qu'il est écrit (un opérande négatif décale alors
   logiquement, comme avant ; `tests/137sample.cpp`).
 - `<`, `>`, `<=`, `>=`, `/` et `%` d'`unsigned` sont aussi réécrits (inversion du bit de
-  signe, aides `__v32_udiv`/`__v32_umod`) ; `--no-unsigned-ops` le désactive
-  (`tests/167sample.c`). **Non fait** : la conversion d'`unsigned` en flottant au-delà
-  d'INT_MAX le lit encore comme négatif (l'analyseur lexical avertit une fois).
+  signe pour les comparaisons, aides `__v32_udiv`/`__v32_umod` construites dans l'AST,
+  un décalage ou un masque pour une constante puissance de deux) ; `--no-unsigned-ops`
+  le désactive (`tests/167sample.c`). **Non fait** : la conversion d'`unsigned` en
+  flottant au-delà d'INT_MAX le lit encore comme négatif (l'analyseur lexical avertit
+  une fois).
 - Cible standard : rien à faire. `tests/136sample.cpp` (C++), `tests/138sample.c` (C) et
   `tests/137sample.cpp` (l'option) vérifient tout cela dans l'émulateur, y compris les
   valeurs impaires négatives, INT_MIN, un effet de bord dans la cible et les opérandes
@@ -868,12 +873,12 @@ rendrait cela beaucoup plus facile à repérer que l'erreur de l'analyseur synta
     `__static<N>_<function>_<name>`, déclarée avant sa fonction, chaque usage étant renommé
     (en respectant le masquage) ;
   - `static` dans le corps d'une classe reste une erreur (pas de membres statiques) ;
-  - `signed`, `short`, `long`, `long long` et leurs combinaisons avec `int`/`char` valent
-    `int`. `unsigned` aussi, avec un avertissement (une fois par exécution) : les valeurs
-    au-delà d'INT_MAX, et `/`, `%`, les comparaisons sur elles, se font en non signé
-    (voir le n° 14 ; `--no-unsigned-ops` l'empêche). INT_MIN et `0x80000000` sont imprimés
-    `(-2147483647 - 1)`, puisque le C de Vircon32 rejette le littéral 2147483648.
-    `4000000000u` conserve son motif de 32 bits.
+  - `signed`, `short`, `long`, `long long` et leurs combinaisons avec `int`/`char`
+    valent `int`. `unsigned` aussi, avec un avertissement (une fois par exécution) : les
+    valeurs au-delà d'INT_MAX, et `/`, `%`, les comparaisons sur elles, se comportent
+    comme des valeurs signées (pas `>>` : voir le n° 14). INT_MIN et `0x80000000` sont
+    imprimés `(-2147483647 - 1)`, puisque le C de Vircon32 rejette le littéral
+    2147483648. `4000000000u` conserve son motif de 32 bits.
 - Également accepté maintenant, transmis tel quel (le C de Vircon32 l'a) : `%=`, les
   initialiseurs de structures et à accolades imbriquées, `int a, b[ 4 ];`. `int t[] = { ... }`
   tire sa longueur de l'initialiseur (le C de Vircon32 n'a pas `int[] t`), et `T* const p`
@@ -1027,7 +1032,7 @@ vrai émulateur. Une correction en amont tiendrait en trois lignes dans `EscapeC
   comparer un pointeur du SDK à `0` ou `NULL` dans le source est donc juste.
   Ce qui ne l'est pas : une vue entière du pointeur (`(int)p == 0`, un parcours
   de mots `int *` qui s'arrête à 0) : arrêtez-vous à `NULL`, ou à -1. Une table
-  gardée dans un bloc `asm` (inclus depuis un fichier : voir
+  gardée dans un bloc `asm` (insérée par `#include` depuis un fichier : voir
   `INLINE_ASSEMBLY_SUPPORT.fr.md`) vit dans une fonction qui doit être appelée seulement si le programme passe par `v32opt`.
 
 ## 30. « argument X is not used » — signalé par le compilateur, tu sur demande
@@ -1050,18 +1055,19 @@ vrai émulateur. Une correction en amont tiendrait en trois lignes dans `EscapeC
   chargeur). Zéro n'est pas non plus un pointeur nul (`NULL` vaut -1, #29), donc un
   pointeur que la liste omet dans une table de portée fichier vaut 0, pas nul. Un
   `0` nu est aussi refusé comme initialiseur d'un pointeur global (`Node *g = 0;`, #5).
-- **Pour v32c++** : le mode Vircon32 écrit en entier chaque liste d'un tableau ou
-  d'une struct sans constructeur, les listes imbriquées aussi (`P z{}` devient
-  `P z = {0, 0};`, `int a[4] = {0}` devient `{0, 0, 0, 0}`, un pointeur est `NULL` ;
-  une liste de portée fichier n'est complétée que jusqu'à son dernier pointeur, et
-  l'entrée C garde son 0 nul). `new P()` et `new P[n]{}` mettent à zéro ce qu'ils
-  allouent, `: m{}` met un membre à zéro (`{ P __v32_zero = {0, 0}; this->m =
-  __v32_zero; }`), et un 0 littéral qui initialise un pointeur global ou d'espace de
-  noms, ou affecté ou comparé à travers `T*&`, s'imprime `NULL`. `new T[n]()` équivaut à
-  `new T[n]{}`. Un membre pointeur (aussi dans des structs imbriquées et des tableaux
-  de pointeurs) de `new P()`, `new P[n]{}` et `new Q{...}` vaut `NULL`, et non le 0 octet par
-  octet qu'écrivait la première version de `new P[n]{}` (son aide `_rest` affecte une valeur
-  zéro complète à chaque élément). `tests/195sample.cpp`, `tests/196sample.cpp` (défaut, arena, gc).
+- **Pour v32c++** : le mode Vircon32 écrit en entier chaque liste d'un tableau ou d'une
+  struct sans constructeur, les listes imbriquées aussi (`P z{}` devient
+  `P z = {0, 0};`, `int a[4] = {0}` devient `{0, 0, 0, 0}`, un pointeur est `NULL` ; une
+  liste de portée fichier n'est complétée que jusqu'à son dernier pointeur, et l'entrée
+  C garde son 0 nul). `new P()` et `new P[n]{}` mettent à zéro ce qu'ils allouent,
+  `: m{}` met un membre à zéro (`{ P __v32_zero = {0, 0}; this->m = __v32_zero; }`), et
+  un 0 littéral qui initialise un pointeur global ou d'espace de noms, ou affecté ou
+  comparé à travers `T*&`, s'imprime `NULL`. `new T[n]()` équivaut à `new T[n]{}`. Un
+  membre pointeur (aussi dans des structs imbriquées et des tableaux de pointeurs) de
+  `new P()`, `new P[n]{}` et `new Q{...}` vaut `NULL`, et non le 0 octet par octet
+  qu'écrivait la première version de `new P[n]{}` (son aide `_rest` affecte une valeur
+  zéro complète à chaque élément). `tests/195sample.cpp`, `tests/196sample.cpp` (défaut,
+  arena, gc).
 
 ## 32. Pas de conversion en `void`, ni de `&` d'un pointeur converti et indexé
 
