@@ -1,6 +1,11 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261219-dev
+
+- **Fix (V32SYNTH)**: a bracket ends an instrument's name. `[c @maj]2 d` and `@maj[c]2` were written out as `@majd` and `@majc` and refused as unknown instruments.
+- **V32SYNTH: eight soft waves**: `wave=epiano`, `organ`, `strings`, `reed`, `flute`, `brass`, `marimba` and `choir`, mellower than `saw` and the pulses. They follow the old waves in the list, so every existing `.tone` file gives the same data. Documented in `docs/SYNTH.md` (en/es/fr). The same `v32synth.c` and `v32synth.h` as in v32lua 20261219-dev.
+
 ## 20261218-dev
 
 - **Docs: V32SYNTH in Spanish and French.** New `docs/SYNTH.es.md` and `docs/SYNTH.fr.md`, translated from

@@ -125,7 +125,7 @@ fotogramas.
 
 | Clave | Valor | Por defecto |
 |---|---|---|
-| `wave=` | `sine` `triangle` `nestri` `saw` `square` `pulse25` `pulse12` `noise` `pnoise` (`pulse75` = `pulse25`, `pulse50` = `square`) | `square` |
+| `wave=` | `sine` `triangle` `nestri` `saw` `square` `pulse25` `pulse12` `noise` `pnoise` `epiano` `organ` `strings` `reed` `flute` `brass` `marimba` `choir` (`pulse75` = `pulse25`, `pulse50` = `square`) | `square` |
 | `vol=` | 0 a 1 | 0.5 |
 | `adsr=` o `env=` | ataque, caída (fotogramas), sostenimiento (0 a 1), liberación (fotogramas) | `0,0,1,4` |
 | `vibrato=` o `vib=` | profundidad (semitonos), frecuencia (Hz)[, retardo (fotogramas)] | ninguno |
@@ -190,6 +190,9 @@ periodo de bucle de la SPU es `LoopEnd - LoopStart`, así que una onda de period
 bit 1; la altura de una nota de ruido se escala para que `c8` sea un siseo y `c3` un retumbo). `pnoise`: P = 93 (toma
 en el bit 6). Amplitud de pico 8000, así que ocho voces completas más cuatro efectos a volumen 1 caben en 16 bits en el
 caso habitual.
+
+`epiano`, `organ`, `strings`, `reed`, `flute`, `brass`, `marimba` y `choir` son ondas suaves: una mezcla fija de hasta 14
+armónicos, 257 muestras como las demás ondas tonales. No tienen aristas, así que suenan suaves donde `saw` y los pulsos zumban.
 
 ### Altura
 

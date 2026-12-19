@@ -126,7 +126,7 @@ Tempo par défaut en temps par minute (120 par défaut) pour les morceaux qui su
 
 | Clé | Valeur | Par défaut |
 |---|---|---|
-| `wave=` | `sine` `triangle` `nestri` `saw` `square` `pulse25` `pulse12` `noise` `pnoise` (`pulse75` = `pulse25`, `pulse50` = `square`) | `square` |
+| `wave=` | `sine` `triangle` `nestri` `saw` `square` `pulse25` `pulse12` `noise` `pnoise` `epiano` `organ` `strings` `reed` `flute` `brass` `marimba` `choir` (`pulse75` = `pulse25`, `pulse50` = `square`) | `square` |
 | `vol=` | de 0 à 1 | 0.5 |
 | `adsr=` ou `env=` | attaque, déclin (images), maintien (de 0 à 1), relâchement (images) | `0,0,1,4` |
 | `vibrato=` ou `vib=` | profondeur (demi-tons), fréquence (Hz)[, délai (images)] | aucun |
@@ -190,6 +190,9 @@ le dernier égal au premier, avec LoopEnd = P. Ondes tonales : P = 256. `noise` 
 le bit 1 ; la hauteur d'une note de bruit est mise à l'échelle pour que `c8` soit un souffle et `c3` un grondement).
 `pnoise` : P = 93 (prise sur le bit 6). Amplitude de crête 8000, si bien que huit voix pleines plus quatre effets au
 volume 1 tiennent sur 16 bits dans le cas habituel.
+
+`epiano`, `organ`, `strings`, `reed`, `flute`, `brass`, `marimba` et `choir` sont des ondes douces : un mélange fixe de 14
+harmoniques au plus, 257 échantillons comme les autres ondes tonales. Sans arêtes, elles restent douces là où `saw` et les pulses bourdonnent.
 
 ### Hauteur
 
