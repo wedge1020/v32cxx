@@ -1,6 +1,12 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261221-dev
+
+- **Fix (V32SYNTH)**: the C++ player `v32/synth.hpp` had only `synth_volume`. It now has
+  `synth_volume_music`, `synth_volume_sfx` and `synth_volume_voice`, like v32cc's `<v32synth.h>`, of which
+  it is again a copy. With every volume at 15 the sound is what it was.
+
 ## 20261219-dev
 
 - **Fix (V32SYNTH)**: a bracket ends an instrument's name. `[c @maj]2 d` and `@maj[c]2` were written out as `@majd` and `@majc` and refused as unknown instruments.

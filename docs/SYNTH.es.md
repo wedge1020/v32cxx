@@ -69,6 +69,9 @@ El reproductor usa los canales 4 a 15 de la SPU (8 voces para la música, 4 para
 | `synth_music_playing()` | 1 mientras suena alguna voz de música |
 | `synth_note(voice, inst, note, frames, volume)` | una nota: `voice` 1..12, `inst` un instrumento (`NAME_lead`), `note` un número MIDI (60 = do central; 0 libera la voz), `frames` cuánto dura antes de la liberación (0 = sostenida), `volume` 0..15 |
 | `synth_volume(v)` | volumen general, 0..15 (por defecto 15) |
+| `synth_volume_music(v)` | volumen de las voces de música (1..8), 0..15 |
+| `synth_volume_sfx(v)` | volumen de las voces de efectos (9..12), 0..15 |
+| `synth_volume_voice(voice, v)` | volumen de una voz (1..12), 0..15 |
 
 Todas las funciones toman las direcciones que define `#tone`; nada se comprueba en tiempo de ejecución. Al ser funciones
 de C, no están en `namespace v32`.

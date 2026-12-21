@@ -66,6 +66,9 @@ calls, and `v32::Channel`s, on channels 0 to 3.
 | `synth_music_playing()` | 1 while any music voice plays |
 | `synth_note(voice, inst, note, frames, volume)` | one note: `voice` 1..12, `inst` an instrument (`NAME_lead`), `note` a MIDI number (60 = middle C; 0 releases the voice), `frames` how long before the release (0 = held), `volume` 0..15 |
 | `synth_volume(v)` | master volume, 0..15 (default 15) |
+| `synth_volume_music(v)` | volume of the music voices (1..8), 0..15 |
+| `synth_volume_sfx(v)` | volume of the effect voices (9..12), 0..15 |
+| `synth_volume_voice(voice, v)` | volume of one voice (1..12), 0..15 |
 
 All functions take the addresses that `#tone` defines; nothing is checked at run time. Being C functions, they are not
 in `namespace v32`.

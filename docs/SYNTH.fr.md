@@ -71,6 +71,9 @@ Le lecteur utilise les canaux 4 à 15 de la SPU (8 voix pour la musique, 4 pour 
 | `synth_music_playing()` | 1 tant qu'une voix de musique joue |
 | `synth_note(voice, inst, note, frames, volume)` | une note : `voice` 1..12, `inst` un instrument (`NAME_lead`), `note` un numéro MIDI (60 = do central ; 0 relâche la voix), `frames` sa durée avant le relâchement (0 = tenue), `volume` 0..15 |
 | `synth_volume(v)` | volume général, 0..15 (15 par défaut) |
+| `synth_volume_music(v)` | volume des voix de musique (1..8), 0..15 |
+| `synth_volume_sfx(v)` | volume des voix d'effets (9..12), 0..15 |
+| `synth_volume_voice(voice, v)` | volume d'une voix (1..12), 0..15 |
 
 Toutes les fonctions prennent les adresses que définit `#tone` ; rien n'est vérifié à l'exécution. Ce sont des fonctions
 C : elles ne sont pas dans `namespace v32`.
