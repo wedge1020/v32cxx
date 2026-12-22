@@ -1,11 +1,39 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
-## 20261221-dev
+## 20261222-dev
 
-- **Fix (V32SYNTH)**: the C++ player `v32/synth.hpp` had only `synth_volume`. It now has
-  `synth_volume_music`, `synth_volume_sfx` and `synth_volume_voice`, like v32cc's `<v32synth.h>`, of which
-  it is again a copy. With every volume at 15 the sound is what it was.
+Four gaps found by building a C++ course (CSCS1320's Lantern game) on v32c++:
+
+- **Fix: `*this == o` inside a member** uses the class's own `operator==` (and any other operator with `*this` on
+  the left: `*this + *this`, `*this < o`). Only the operators added for 20261124 had this; `==`, `!=`, `+` and the
+  other older ones came out as a C struct comparison or sum, which no C compiler takes (`src/sema.c`,
+  `resolve_operator_use`).
+- **Operators called by name**: `operator==( o )` and `this->operator==( o )` inside a member, `a.operator+( b )`,
+  `p->operator[]( 1 )` (`src/parser.y`, postfix expressions; no new grammar conflicts). They were a syntax error.
+- **A C header's constant in an overloaded call**: an argument v32c++ has no type for (a `#define` or enumerator
+  from a pass-through header such as `video.h`) rules out the candidates that take a class there, by value or by
+  reference, since C cannot make one: `m.move( screen_width )` beside `move(int)` and `move(const V &)` is
+  `move(int)`. Two scalar candidates (`int` beside `float`) still need a typed local, as before (`src/sema.c`).
+- **The files of one program transpiled one at a time** and linked as objects (`-c` for all but the file with
+  `main`, with `--target=v32cc` or `standard`), as `docs/C_INPUT.md`, *Transpiling the files one at a time*, describes:
+  - a method declared in the file and defined in another gets its reference arguments as addresses (they were
+    passed by value, with an "unlowered reference type" prototype); a constructor declared and defined elsewhere is
+    called for a global or local object and by `new` (it was skipped), and so is a destructor (by `delete`, a
+    derived class's destructor, a member's); a class only declared (`class Ent;`) gets `struct Ent;`, so an array of
+    pointers to it compiles; a method only declared prints `const` on a const method's `this`;
+  - a class's vtable is defined by the file that defines its key function and declared `extern` by the others; one
+    with no key function is `static` in each `-c` file that makes one of its objects; a slot whose method is defined
+    in another file points at it (it was 0, when the output links objects);
+  - in a `-c` file, the methods written in a class, implicit members, pure virtuals' bodies and the `new`/`delete`
+    helpers are `static` and written only when used; `extern int x;` stays `extern` (the file with `main` still defines what nothing defines, as a single program does).
+  The files given together to one v32c++ run still make one program, and the stock target is unchanged.
+- Tests: `tests/220sample.cpp` (self-checking, the first three), `tests/separate.sh` with `tests/220sep/` (a program
+  in three files, built as standard C one file at a time, run with `tests/stddriver.c`; also checked by hand through
+  v32cc, v32as and v32sim). The generated C of every other test is unchanged in the default, `--target=v32cc` and
+  `--target=standard` modes; only the `-c` outputs (`*partial.c`) change, as described. `make realcheck-v32cc`:
+  every self-checking cartridge passes (175).
+- Docs: `docs/C_INPUT.md` (es, fr), the `-c` row of README (es, fr), `v32c++(1)` (es, fr), `docs/AGENTS.md`.
 
 ## 20261219-dev
 

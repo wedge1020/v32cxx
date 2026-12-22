@@ -214,6 +214,39 @@ archivos se unen antes de que él los vea:
   definir. El paso de las bibliotecas arranca una segunda copia del programa
   con `popen` (`_popen` en Windows, que no se ha probado).
 
+### Transpilar los archivos uno a uno
+
+Los archivos C++ de un programa también pueden transpilarse por separado y
+enlazarse como objetos con v32cc (o un compilador de C estándar), como haría un
+compilador de C++: cada archivo con `-c` salvo el que tiene `main`, y
+`--target=v32cc` (o `standard`):
+
+    v32c++ --target=v32cc -c -o obj/vec.c src/vec.cpp
+    v32c++ --target=v32cc -c -o obj/ent.c src/ent.cpp
+    v32c++ --target=v32cc    -o obj/main.c src/main.cpp
+    v32cc -c --target-compat=v32cxx obj/vec.c -o obj/vec.v32o    # y los demás
+    v32cc obj/main.v32o obj/ent.v32o obj/vec.v32o -o obj/game.asm
+
+- Un método declarado en una cabecera y definido en otro archivo recibe sus
+  argumentos por referencia como direcciones, los constructores y destructores
+  declarados aquí y definidos en otro archivo se llaman (un objeto global, `new`,
+  `delete`, el destructor de una clase derivada), y una clase solo declarada
+  (`class Ent;`) puede apuntarse. `extern int x;` sigue siendo una declaración
+  en un archivo con `-c`; el archivo con `main` define lo que nada define, como
+  hace un programa único.
+- La vtable de una clase la define el archivo que define su función clave (el
+  primer método virtual declarado en la clase que no es puro ni está escrito en
+  el cuerpo de la clase), y los demás la declaran `extern`. Una clase sin función
+  clave tiene una vtable `static` en cada archivo con `-c` que crea uno de sus
+  objetos.
+- Lo que C++ hace inline (un método escrito en la clase, un miembro implícito,
+  el cuerpo vacío de un virtual puro, los auxiliares de `new` y `delete`) es
+  `static` en cada archivo con `-c` que lo usa, y no aparece en uno que no lo usa.
+- Dar a v32c++ todos los archivos a la vez (arriba) sigue haciendo de ellos un
+  solo programa y no necesita nada de esto; el compilador original no tiene
+  enlazador, así que esto es solo para v32cc y C estándar. `tests/separate.sh`
+  construye `tests/220sep` de esta forma.
+
 ### Bibliotecas
 
     v32c --mklib libm.v32a -I inc src/add.c src/mul.c src/deep.c

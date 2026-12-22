@@ -926,6 +926,16 @@ struct AstNode {
      * reference argument). */
     int is_ref_member;
 
+    /* AST_FUNC_DEF of a method: is_out_of_line is 1 when its body came from
+     * an out-of-line definition (`int A::f() { ... }`, attach_out_of_line),
+     * 0 when it was written inside the class or made up (an implicit
+     * member, a pure virtual's do-nothing body). is_pure is 1 on a pure
+     * virtual (`= 0`). Codegen uses both for separately transpiled files:
+     * the vtable goes with the class's key function, and a body written
+     * in the class is private to each file that uses it, as C++'s inline. */
+    int is_out_of_line;
+    int is_pure;
+
     /*
      * Opaque annotation slot for later compiler passes (semantic
      * analysis, lowering, ...) to attach computed, pass-specific

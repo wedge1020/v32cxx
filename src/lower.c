@@ -873,6 +873,14 @@ static AstNode *cast_ref_arg_if_needed(AstNode *arg, AstNode *arg_static_type,
  * at its actual definition, for what these do and why. */
 static AstNode *clone_default_expr(const AstNode *n);
 static void fill_default_args(AstList *call_args, AstNode *target, int param_offset);
+
+/* Where a method's real parameters start in its list: after the injected
+ * `this` (1) for a definition, at once (0) for a method only declared in
+ * this file, whose body is in another file of a separately transpiled
+ * program. */
+static int this_offset(const AstNode *method) {
+    return (method != NULL && method->kind == AST_FUNC_DEF) ? 1 : 0;
+}
 static LocalVarType *seed_locals_from_params(AstNode *func);
 static void rewrite_zero_to_null(AstNode **rhs_slot, const AstNode *target_type);
 
@@ -903,7 +911,7 @@ static void rewrite_zero_to_null(AstNode **rhs_slot, const AstNode *target_type)
  * finalize_call's own AST_MEMBER-callee branch already applies for the
  * identical reason. */
 static void fixup_ctor_reference_args(AstList *args, AstNode *ctor, AstNode *class_decl, LocalVarType *locals) {
-    int param_offset = (ctor->list.count > 0) ? 1 : 0;
+    int param_offset = (ctor->list.count > 0 && ctor->kind == AST_FUNC_DEF) ? 1 : 0; /* a prototype-only constructor has no injected `this` */
     /* Same default-argument splice finalize_call's own AST_MEMBER/
      * AST_IDENT call path applies (see fill_default_args's own doc
      * comment) -- constructors need it too (`Random(unsigned int seed
@@ -1490,7 +1498,11 @@ static void finalize_call(AstNode *call, AstNode *class_decl, LocalVarType *loca
      * OFFSET, never at index 0 for a member call, so it can't
      * mismatch `this` against a real argument. */
     {
-        int param_offset = (target->list.count > 0 && callee->kind == AST_MEMBER) ? 1 : 0;
+        /* A method declared and not defined in this file (its body is in
+         * another file of a separately transpiled program) has never been
+         * this-injected, so its list starts at the first real parameter. */
+        int param_offset = (target->list.count > 0 && callee->kind == AST_MEMBER &&
+                            target->kind == AST_FUNC_DEF) ? 1 : 0;
         /* Fill in any trailing default-value arguments the call site
          * itself omitted BEFORE the reference-argument fixup loop just
          * below runs -- deliberately in this order, not the reverse:
@@ -3574,7 +3586,7 @@ static AstNode *list_new_element(AstNode *item, const char *tmp, int idx, AstNod
         !(item->ival == 1 && item->list.count == 1 && copy_is_plain_assignment(item, cls, class_decl, locals))) {
         CallResolution *cr = (CallResolution *)item->sema_info;
         if (cr != NULL && cr->resolved_target != NULL) {
-            fill_default_args(&item->list, cr->resolved_target, 1);
+            fill_default_args(&item->list, cr->resolved_target, this_offset(cr->resolved_target));
             st = call_stmt_on(cr->resolved_target, object, &item->list, line);
         } else if (item->list.count == 0) {
             st = default_construct_stmt(object, cls, line);
@@ -4341,10 +4353,10 @@ static AstNode *find_zero_arg_constructor(AstNode *class_decl) {
     for (int i = 0; i < layout->methods.count; i++) {
         AstNode *m = layout->methods.items[i];
         if (strcmp(m->str1, class_decl->str1) != 0) continue; /* not a constructor at all */
-        if (m->kind != AST_FUNC_DEF) continue; /* no body -- see doc comment */
-        if (m->list.count == 1) return m; /* just the injected "this" -- zero explicit params */
+        int off = this_offset(m); /* a constructor declared here and defined in another file: no `this` yet */
+        if (m->list.count == off) return m; /* zero explicit params */
         int all_defaulted = 1;
-        for (int p = 1; p < m->list.count; p++) {
+        for (int p = off; p < m->list.count; p++) {
             if (m->list.items[p]->a == NULL) { all_defaulted = 0; break; }
         }
         if (all_defaulted) return m;
@@ -4419,7 +4431,7 @@ static AstNode *build_array_ctor_loop(AstNode *stmt, AstNode *var_class, int *ar
          * longer means the constructor takes none at all), and the
          * receiver is prepended into `call->list` separately, after. */
         AstList real_args = ast_list_new();
-        fill_default_args(&real_args, ctor, 1); /* offset 1 -- ctor->list
+        fill_default_args(&real_args, ctor, this_offset(ctor)); /* offset 1 -- ctor->list
             starts with the injected "this" */
 
         AstNode *call = ast_new(AST_CALL, stmt->line);
@@ -4579,7 +4591,7 @@ static AstNode *default_construct_stmt(AstNode *object, AstNode *cls, int line) 
     AstNode *ctor = find_zero_arg_constructor(cls);
     if (ctor == NULL) return build_vtable_init_stmt(object, cls, line);
     AstList real_args = ast_list_new();
-    fill_default_args(&real_args, ctor, 1);
+    fill_default_args(&real_args, ctor, this_offset(ctor));
     return call_stmt_on(ctor, object, &real_args, line);
 }
 
@@ -4819,7 +4831,7 @@ static void inject_ctor_calls_block(AstNode *block, AstNode *class_decl, LocalVa
                      * first" ordering as build_array_ctor_loop's own
                      * identical case -- see its doc comment for why. */
                     AstList real_args = ast_list_new();
-                    fill_default_args(&real_args, ctor, 1);
+                    fill_default_args(&real_args, ctor, this_offset(ctor));
 
                     AstNode *call = ast_new(AST_CALL, stmt->line);
                     call->a = ast_ident(mangled, stmt->line);
@@ -5272,7 +5284,7 @@ static AstNode *build_object_ctor_stmt(AstNode *member_ref, AstNode *var_class, 
          * receiver (same convention as build_array_ctor_loop) -- spliced
          * in after, offset 1 past the injected "this". */
         AstList real_args = ast_list_new();
-        fill_default_args(&real_args, ctor, 1);
+        fill_default_args(&real_args, ctor, this_offset(ctor));
 
         AstNode *call = ast_new(AST_CALL, line);
         call->a = ast_ident(mangled, line);
@@ -5788,7 +5800,7 @@ static void inject_base_ctor_calls_classes(AstList *decls) {
                          * ctor's own injected "this") splices those in,
                          * a no-op appending nothing when the base ctor
                          * truly takes no parameters at all. */
-                        fill_default_args(&explicit_args, implicit_ctor, 1);
+                        fill_default_args(&explicit_args, implicit_ctor, this_offset(implicit_ctor));
                     }
 
                     AstNode *receiver = cast_receiver_if_needed(ast_ident("this", m->line), n, layout->base_class_decl, 0 /* this is never const -- see this_inject_method */);
@@ -5901,7 +5913,10 @@ static AstNode *find_destructor_with_body(AstNode *class_decl) {
     for (int i = 0; i < layout->methods.count; i++) {
         AstNode *m = layout->methods.items[i];
         if (m->str1 == NULL || m->str1[0] != '~') continue;
-        if (m->kind != AST_FUNC_DEF) continue;
+        /* Only declared here: when files are linked as objects its body is in
+         * another file (and must be called); otherwise there is none. */
+        if (m->kind != AST_FUNC_DEF && !(m->kind == AST_FUNC_DECL && !g_c_mode &&
+                                         (g_v32cc_ops || g_target == TARGET_STANDARD))) continue;
         return m;
     }
     return NULL;

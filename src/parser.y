@@ -1317,6 +1317,10 @@ top_decl:
              * nothing: emit_forward_declarations already writes
              * `struct X;` for every class this file defines. */
             declare_type_name($2, SYM_CLASS);
+            /* ... and, for a class this file only declares (its definition
+             * is in another file of a separately transpiled program), the
+             * name gets `struct X;` too, so a pointer to it is a type. */
+            if (!g_c_mode) ast_list_append(&g_cxx_fwd_tags, ast_ident($2, @1.first_line));
             $$ = decl_group_new(@1.first_line);
         }
     | UNION name_tok ';'
@@ -1596,6 +1600,7 @@ member:
             }
             $$ = $1;
             $$->kind = AST_FUNC_DEF;
+            $$->is_pure = 1;
             $$->a = ast_new(AST_BLOCK, @1.first_line);
             $$->a->list = ast_list_new();
             AstNode *rt = $$->type;
@@ -3744,6 +3749,28 @@ primary_expr:
 
 postfix_expr:
       primary_expr                          { $$ = $1; }
+    | OPERATOR operator_symbol
+        {
+            /* `operator==( o )` inside a member: the method of that name,
+             * called like any other (20261222) */
+            $$ = ast_ident($2, @1.first_line);
+        }
+    | postfix_expr '.' OPERATOR operator_symbol
+        {
+            /* `a.operator+( b )` */
+            $$ = ast_new(AST_MEMBER, @1.first_line);
+            $$->str1 = strdup(".");
+            $$->str2 = $4;
+            $$->a = $1;
+        }
+    | postfix_expr ARROW OPERATOR operator_symbol
+        {
+            /* `this->operator==( o )`, `p->operator[]( i )` */
+            $$ = ast_new(AST_MEMBER, @1.first_line);
+            $$->str1 = strdup("->");
+            $$->str2 = $4;
+            $$->a = $1;
+        }
     | postfix_expr '(' opt_arg_list ')'
         {
             $$ = ast_new(AST_CALL, @1.first_line);

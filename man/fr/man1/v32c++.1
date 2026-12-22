@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "21 décembre 2026" "v32c++ 20261221-dev" "Commandes utilisateur"
+.TH V32C++ 1 "19 décembre 2026" "v32c++ 20261219-dev" "Commandes utilisateur"
 .SH NOM
 v32c++, v32c \- transpile un sous-ensemble de C++ (ou de C) en C Vircon32
 .SH SYNOPSIS
@@ -155,6 +155,26 @@ complet et compilable de façon autonome. Sans
 une entrée sans
 .B main
 est traitée comme une erreur.
+Avec
+.B \-\-target=v32cc
+ou
+.BR \-\-target=standard ,
+les fichiers d'un programme C++ peuvent être transpilés un par un (tous avec
+.B \-c
+sauf celui qui a
+.BR main )
+et liés comme objets : la vtable d'une classe va avec le fichier qui
+définit sa fonction clé (sa première méthode virtuelle ni pure ni écrite
+dans la classe), et ce que C++ rend inline (corps écrits dans une classe,
+membres implicites, les auxiliaires de
+.B new
+et
+.BR delete )
+est
+.B static
+dans chaque fichier avec
+.B \-c
+qui s'en sert.
 .TP
 .B \-v
 Augmente la verbosité. Cumulable \(em répétez-la pour plus de détails, soit

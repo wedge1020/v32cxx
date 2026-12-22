@@ -172,6 +172,7 @@ void cmode_separate_tags(AstList *decls) {
     name_set_free(&tags);
 }
 AstList g_c_fwd_tags;
+AstList g_cxx_fwd_tags;
 
 /* ---- prototypes ---------------------------------------------------------------
  *

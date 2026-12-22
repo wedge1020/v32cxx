@@ -208,6 +208,36 @@ it ever sees them:
   step starts a second copy of the program through `popen` (`_popen` on
   Windows, which has not been tried).
 
+### Transpiling the files one at a time
+
+The C++ files of one program can also be transpiled separately and linked as
+objects by v32cc (or a standard C compiler), as a C++ compiler would: each file
+but the one with `main` with `-c`, and `--target=v32cc` (or `standard`):
+
+    v32c++ --target=v32cc -c -o obj/vec.c src/vec.cpp
+    v32c++ --target=v32cc -c -o obj/ent.c src/ent.cpp
+    v32c++ --target=v32cc    -o obj/main.c src/main.cpp
+    v32cc -c --target-compat=v32cxx obj/vec.c -o obj/vec.v32o    # and the others
+    v32cc obj/main.v32o obj/ent.v32o obj/vec.v32o -o obj/game.asm
+
+- A method declared in a header and defined in another file is called with its
+  reference arguments as addresses, constructors and destructors declared and
+  defined elsewhere are called (a global object, `new`, `delete`, a derived
+  class's destructor), and a class only declared (`class Ent;`) can be
+  pointed to. `extern int x;` stays a declaration in a `-c` file; the file
+  with `main` defines what nothing defines, as a single program does.
+- A class's vtable is defined by the file that defines its key function (the
+  first virtual method declared in the class that is neither pure nor written
+  in the class body), and declared `extern` by the others. A class with no key
+  function gets a `static` vtable in each `-c` file that makes one of its
+  objects.
+- What C++ makes inline (a method written in the class, an implicit member, a
+  pure virtual's do-nothing body, the `new` and `delete` helpers) is `static`
+  in each `-c` file that uses it, and left out of a file that does not.
+- Giving v32c++ every file at once (above) still makes one program of them and
+  needs none of this; the stock compiler has no linker, so this is for v32cc
+  and standard C only. `tests/separate.sh` builds `tests/220sep` this way.
+
 ### Libraries
 
     v32c --mklib libm.v32a -I inc src/add.c src/mul.c src/deep.c

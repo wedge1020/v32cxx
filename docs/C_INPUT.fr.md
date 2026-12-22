@@ -215,6 +215,40 @@ les fichiers sont donc fusionnés avant qu'il ne les voie :
   références non définies. L'étape des bibliothèques lance une seconde copie du
   programme avec `popen` (`_popen` sous Windows, qui n'a pas été essayé).
 
+### Transpiler les fichiers un par un
+
+Les fichiers C++ d'un programme peuvent aussi être transpilés séparément et liés
+comme objets par v32cc (ou un compilateur C standard), comme le ferait un
+compilateur C++ : chaque fichier avec `-c` sauf celui qui a `main`, et
+`--target=v32cc` (ou `standard`) :
+
+    v32c++ --target=v32cc -c -o obj/vec.c src/vec.cpp
+    v32c++ --target=v32cc -c -o obj/ent.c src/ent.cpp
+    v32c++ --target=v32cc    -o obj/main.c src/main.cpp
+    v32cc -c --target-compat=v32cxx obj/vec.c -o obj/vec.v32o    # et les autres
+    v32cc obj/main.v32o obj/ent.v32o obj/vec.v32o -o obj/game.asm
+
+- Une méthode déclarée dans un en-tête et définie dans un autre fichier reçoit
+  ses arguments par référence comme adresses, les constructeurs et destructeurs
+  déclarés ici et définis ailleurs sont appelés (un objet global, `new`,
+  `delete`, le destructeur d'une classe dérivée), et une classe seulement
+  déclarée (`class Ent;`) peut être pointée. `extern int x;` reste une
+  déclaration dans un fichier avec `-c` ; le fichier avec `main` définit ce que
+  rien ne définit, comme le fait un programme unique.
+- La vtable d'une classe est définie par le fichier qui définit sa fonction clé
+  (la première méthode virtuelle déclarée dans la classe, ni pure ni écrite dans
+  le corps de la classe), et déclarée `extern` par les autres. Une classe sans
+  fonction clé a une vtable `static` dans chaque fichier avec `-c` qui crée un de
+  ses objets.
+- Ce que C++ rend inline (une méthode écrite dans la classe, un membre
+  implicite, le corps vide d'un virtuel pur, les auxiliaires de `new` et
+  `delete`) est `static` dans chaque fichier avec `-c` qui s'en sert, et absent
+  d'un fichier qui ne s'en sert pas.
+- Donner tous les fichiers à v32c++ d'un coup (ci-dessus) en fait toujours un
+  seul programme et n'a besoin de rien de tout cela ; le compilateur d'origine
+  n'a pas d'éditeur de liens, donc ceci ne vaut que pour v32cc et le C standard.
+  `tests/separate.sh` construit `tests/220sep` ainsi.
+
 ### Bibliothèques
 
     v32c --mklib libm.v32a -I inc src/add.c src/mul.c src/deep.c

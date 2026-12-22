@@ -83,7 +83,14 @@ members, 2-D array *parameters*, an object passed through `...`.
 - The SDK compiler warns "argument X is not used" (and stops after 10 warnings):
   `(void)x;` in source, or `--silence-unused-args` for every function.
   An unknown type makes `T * b;` read as a multiplication: v32c++ warns.
-- An overloaded call on a raw C API result needs a typed local first.
+- An overloaded call on a raw C API result needs a typed local first, unless only one
+  candidate takes no class there (C cannot make a class object: `move( D_UP )` beside
+  `move(const V &)` is the int one, 20261222).
+- `-c` with `--target=v32cc`/`standard` is one file of a program linked as objects
+  (`g_separate_unit`; codegen's key-function rule for vtables, inline bodies `static`;
+  `tests/separate.sh`). Lowering calls a method, constructor or destructor declared
+  but not defined in the file whenever the output links objects (`this_offset`,
+  `links_objects`).
 - `--target=standard` prints standard C instead (ternary kept, `int main`).
 - `--target=v32cc` (implied by `--compiler=v32cc`) is Vircon32 C for v32cc: no `__v32_sar`/`__v32_udiv`/sign-flip rewrites,
   `(unsigned)` casts on unsigned `>>`, compares, `/`, `%` instead (`v32cc_native_ops` in src/lower.c, `g_v32cc_ops`).

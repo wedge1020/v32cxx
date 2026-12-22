@@ -934,6 +934,12 @@ test: all | $(OUT_DIR)
 	grep -q 'error: static class members are not supported: use a variable or a function at file scope' out/218bad3.txt
 	! $(TBIN) -o out/218bad4.c tests/218bad4.cpp 1> out/218bad4.txt 2>&1
 	grep -q "218bad4.cpp:4: error: a braced list" out/218bad4.txt
+	@# 20261222: `*this == o` in a member, operators called by name, a C header's constant in an overloaded call (220),
+	@# and the files of one program transpiled one at a time and linked as objects (tests/220sep, tests/separate.sh)
+	$(TBIN)  -vvv    -o out/220program.c tests/220sample.cpp 1> out/220sample.txt 2>&1
+	grep -q '!V__op_eq__V_ref(this, o)' out/220program.c
+	grep -q 'Mover__move__int((&m), screen_width)' out/220program.c
+	sh tests/separate.sh $(BIN)
 	sh tests/buildopts.sh $(BIN)
 	@if [ -f tools/vircon32/bin/include/video.h ]; then \
 	    echo "209bad: a C program defining SDK functions, with --alloc=arena (needs the SDK headers)"; \

@@ -1,4 +1,4 @@
-.TH V32C++ 1 "December 21, 2026" "v32c++ 20261221-dev" "User Commands"
+.TH V32C++ 1 "December 22, 2026" "v32c++ 20261222-dev" "User Commands"
 .SH NAME
 v32c++, v32c \- transpile a subset of C/C++ to Vircon32 C
 .SH SYNOPSIS
@@ -153,6 +153,27 @@ Without
 an input with no
 .B main
 is treated as an error.
+With
+.B \-\-target=v32cc
+or
+.BR \-\-target=standard ,
+the files of one C++ program can be transpiled one at a time (each but
+the one with
+.B main
+with
+.BR \-c )
+and linked as objects: a class's vtable goes with the file that defines
+its key function (its first virtual method that is neither pure nor
+written in the class), and what C++ makes inline (bodies written in a
+class, implicit members, the
+.B new
+and
+.B delete
+helpers) is
+.B static
+in each
+.B \-c
+file that uses it.
 .TP
 .B \-v
 Increase verbosity. Stackable \(em repeat for more detail, either as

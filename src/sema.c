@@ -1202,6 +1202,7 @@ static void attach_out_of_line(AstList *decls) {
 
         target->kind = AST_FUNC_DEF;
         target->a = n->a;
+        target->is_out_of_line = 1;
         /* The body names its parameters as the DEFINITION spells them, which
          * C++ lets differ from the in-class declaration's (`int f(int dir)`
          * declared, `int A::f(int direction)` defined). The emitted function
@@ -3295,6 +3296,42 @@ static void resolve_overload_generic_impl(AstNode *site, const char *name, AstNo
                 arity_match_count = 1;
             }
         }
+        if (arity_match_count > 1) {
+            /* Third narrowing step (20261222): an argument of unknown type comes
+             * from C (a pass-through header's constant, enumerator or call), and C
+             * cannot make an object of a v32c++ class, so a candidate that takes a
+             * class there (by value or by reference) is ruled out. `a.move( D_UP )`
+             * beside move(int) and move(const Vec2 &) is then move(int); int beside
+             * float stays ambiguous, as before. */
+            AstNode *scalar_match = NULL;
+            int scalar_match_count = 0;
+            g_enum_promotes = 3;
+            for (int i = 0; i < count; i++) {
+                if (!(arg_count <= max_args(candidates[i]) &&
+                      arg_count >= min_required_args(candidates[i]))) continue;
+                int viable = 1;
+                for (int j = 0; j < arg_count && j < typed_params(candidates[i]) && viable; j++) {
+                    const AstNode *pt = candidates[i]->list.items[j]->type;
+                    if (arg_types[j] != NULL) {
+                        if (!type_matches_param(pt, arg_types[j])) viable = 0;
+                        continue;
+                    }
+                    while (pt != NULL && (pt->kind == AST_CONST_TYPE || pt->kind == AST_REFERENCE_TYPE))
+                        pt = pt->a;
+                    pt = resolve_typedef_chain(pt);
+                    if (pt != NULL && value_class_of(pt, 1) != NULL) viable = 0;
+                }
+                if (viable) {
+                    scalar_match = candidates[i];
+                    scalar_match_count++;
+                }
+            }
+            g_enum_promotes = 0;
+            if (scalar_match_count == 1) {
+                arity_match = scalar_match;
+                arity_match_count = 1;
+            }
+        }
         if (arity_match_count == 1) {
             CallResolution *cr = calloc(1, sizeof(CallResolution));
             cr->resolved_target = arity_match;
@@ -3856,15 +3893,6 @@ static int free_operator_candidates(const char *op_name, AstNode **args, int arg
 }
 
 /* The operators v32c++ learned to overload after the first set (+ - * / == != < > <= >= = += -= *= /= ! [] () ++ --). */
-static int operator_is_late_addition(const char *op_name) {
-    static const char *const late[] = { "operator%", "operator&", "operator|", "operator^", "operator~",
-        "operator<<", "operator>>", "operator%=", "operator&=", "operator|=", "operator^=", "operator<<=",
-        "operator>>=", "operator&&", "operator||", "operator->", "operator,", NULL };
-    for (int i = 0; late[i] != NULL; i++)
-        if (strcmp(op_name, late[i]) == 0) return 1;
-    return 0;
-}
-
 /* Resolves natural operator syntax (`a + b`, `a == b`, `v[i]`) against a
  * class's declared `operatorX` overloads -- MOVED HERE from lower.c this
  * round specifically so it gets the same treatment a regular call
@@ -3895,12 +3923,13 @@ static void resolve_operator_use(AstNode *node, const char *op_name, AstNode *lh
     if (op_name == NULL) return;
 
     AstNode *obj_class = resolve_expr_class(lhs_or_operand, current_class, locals);
-    /* `*this << x` inside a member: infer_expr_type gives `this` its class (not a pointer), so a
-     * dereference of it has no type. Only the operators added for 20261124 (those
-     * past `[]`/`++`) rely on this, so the older ones keep their exact behaviour. */
+    /* `*this == o`, `*this << x` inside a member: infer_expr_type gives `this` its class (not a
+     * pointer), so a dereference of it has no type; the object is the current class. (Until
+     * 20261222 only the operators added for 20261124 had this, and `*this == o` came out as a C
+     * struct comparison.) */
     if (obj_class == NULL && lhs_or_operand->kind == AST_UNOP && lhs_or_operand->str1 != NULL &&
         strcmp(lhs_or_operand->str1, "deref") == 0 && lhs_or_operand->a != NULL &&
-        lhs_or_operand->a->kind == AST_THIS && current_class != NULL && operator_is_late_addition(op_name))
+        lhs_or_operand->a->kind == AST_THIS && current_class != NULL)
         obj_class = current_class;
     /* A POINTER to an object (or an array of objects) is not an object:
      * `p[0]`, `p == q`, `p + 1` on a `std::string *` are the built-in

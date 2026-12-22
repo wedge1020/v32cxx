@@ -14,6 +14,7 @@
 extern AstList g_tag_refs;
 extern AstList g_tag_decls;
 extern AstList g_struct_refs;
+extern AstList g_cxx_fwd_tags;  /* C++ classes forward-declared (`class X;`) */
 extern AstList g_c_fwd_tags;   /* tags used but never defined: need `struct X;` */
 
 void cmode_separate_tags(AstList *decls);

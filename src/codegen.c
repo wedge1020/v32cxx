@@ -52,6 +52,92 @@ static int g_codegen_out_line = 1;
 static int g_verbose_comments = 0;
 
 static void indent_spaces(FILE *out, int indent); /* forward decl -- defined below, near print_stmt; explain() needs it earlier */
+typedef struct { char **names; int count, cap; } NameSet;
+
+static void nameset_add(NameSet *s, const char *name) {
+    for (int i = 0; i < s->count; i++) if (strcmp(s->names[i], name) == 0) return;
+    if (s->count == s->cap) { s->cap = s->cap ? s->cap * 2 : 64; s->names = realloc(s->names, (size_t)s->cap * sizeof *s->names); }
+    s->names[s->count++] = strdup(name);
+}
+
+static int nameset_has(const NameSet *s, const char *name) {
+    for (int i = 0; i < s->count; i++) if (strcmp(s->names[i], name) == 0) return 1;
+    return 0;
+}
+
+/* ---- separately transpiled files (g_separate_unit, -c) and the link ----
+ *
+ * When the C goes to v32cc (or a standard C compiler), files of one program
+ * may be transpiled one at a time and linked as objects, so each output
+ * has to define what it alone owns. As in C++:
+ *  - a class's vtable goes with its KEY FUNCTION, the first virtual method
+ *    declared in the class that is neither pure nor written in the class
+ *    body: the file that defines that method defines the vtable, the others
+ *    declare it extern; a class with no key function gets a static vtable
+ *    in each file (with -c) that needs one;
+ *  - a method written in the class (C++'s implicit inline), an implicit
+ *    member and a pure virtual's do-nothing body are static in a -c file,
+ *    and only written when the file uses them. */
+static NameSet g_ident_uses, g_defined_funcs;
+static NameSet g_vtable_impls;      /* methods this file's own vtables point at */
+
+static int links_objects(void) {
+    return !g_c_mode && (g_v32cc_ops || g_target == TARGET_STANDARD);
+}
+
+static const AstNode *key_function(const AstNode *class_decl) {
+    for (int i = 0; i < class_decl->list.count; i++) {
+        const AstNode *m = class_decl->list.items[i];
+        if (m->kind != AST_FUNC_DECL && m->kind != AST_FUNC_DEF) continue;
+        if (m->ival != 1 || m->is_pure) continue;                    /* not virtual, or pure */
+        if (m->kind == AST_FUNC_DEF && !m->is_out_of_line) continue; /* written in the class: inline */
+        return m;
+    }
+    return NULL;
+}
+
+/* Does this file define the class's vtable (rather than declare it extern)? */
+static int owns_vtable(const AstNode *class_decl) {
+    if (!links_objects()) return 1;
+    const AstNode *key = key_function(class_decl);
+    return key == NULL || key->kind == AST_FUNC_DEF;
+}
+
+/* Does this file write the class's vtable instance at all? (-c: a static
+ * one only where something here points an object at it.) */
+static int writes_vtable(const AstNode *class_decl) {
+    ClassLayout *layout = (ClassLayout *)class_decl->sema_info;
+    if (layout == NULL || layout->vtable == NULL || !owns_vtable(class_decl)) return 0;
+    if (g_separate_unit && key_function(class_decl) == NULL) {
+        char name[256];
+        snprintf(name, sizeof name, "%s_vtable_instance", class_decl->str1);
+        return nameset_has(&g_ident_uses, name);
+    }
+    return 1;
+}
+
+static void collect_vtable_impls(const AstList *decls) {
+    for (int i = 0; i < decls->count; i++) {
+        const AstNode *n = decls->items[i];
+        if (n->kind == AST_NAMESPACE_DECL) { collect_vtable_impls(&n->list); continue; }
+        if (n->kind != AST_CLASS_DECL || !writes_vtable(n)) continue;
+        ClassLayout *layout = (ClassLayout *)n->sema_info;
+        for (int e = 0; e < layout->vtable->count; e++) {
+            const AstNode *impl = layout->vtable->entries[e].method;
+            FuncSemaInfo *info = (FuncSemaInfo *)impl->sema_info;
+            nameset_add(&g_vtable_impls, info != NULL ? info->mangled_name : impl->str1);
+        }
+    }
+}
+
+/* A method body private to this file (static), written only if used. */
+static int method_is_private(const AstNode *m) {
+    return g_separate_unit && m->kind == AST_FUNC_DEF && !m->is_out_of_line;
+}
+
+static int private_method_needed(const char *mangled) {
+    return nameset_has(&g_ident_uses, mangled) || nameset_has(&g_vtable_impls, mangled);
+}
 
 static void explain(FILE *out, int indent, const char *comment) {
     if (!g_verbose_comments) return;
@@ -765,6 +851,11 @@ static void emit_globals(FILE *out, const AstList *decls) {
     for (int i = 0; i < decls->count; i++) {
         const AstNode *n = decls->items[i];
         if (n->kind == AST_VAR_DECL) {
+            /* `extern int x;` that nothing here defines: in a -c file it names a
+             * variable another file defines and stays a declaration (C++ input
+             * loses the keyword, so a bare `int x;` would define it again). The
+             * file with main defines it, as a single program does (tests/192). */
+            if (!g_c_mode && g_separate_unit && n->extern_decl && n->a == NULL) fprintf(out, "extern ");
             print_var_decl_inline(out, n);
             fprintf(out, ";\n");
             any = 1;
@@ -1066,8 +1157,15 @@ static void emit_vtable_instance(FILE *out, const AstNode *class_decl) {
      * ("expected '{'"). Fixed here rather than left as a trap for
      * whoever next hand-writes a struct-typed declaration in this file
      * without routing it through print_type or this same reasoning. */
+    if (owns_vtable(class_decl) && !writes_vtable(class_decl)) return;   /* -c: nothing here needs it */
+    if (!owns_vtable(class_decl)) {      /* defined by the file with the class's key function */
+        fprintf(out, "extern %s%s_VTable %s_vtable_instance;\n\n",
+                (g_target == TARGET_STANDARD) ? "struct " : "", class_decl->str1, class_decl->str1);
+        return;
+    }
     explain(out, 0, "every object of this class points its own vtable field at THIS single, shared instance -- one copy per class, not one per object");
-    fprintf(out, "%s%s_VTable %s_vtable_instance = {\n",
+    fprintf(out, "%s%s%s_VTable %s_vtable_instance = {\n",
+            (g_separate_unit && key_function(class_decl) == NULL) ? "static " : "",
             (g_target == TARGET_STANDARD) ? "struct " : "", class_decl->str1, class_decl->str1);
     for (int i = 0; i < layout->vtable->count; i++) {
         VtableEntry *entry = &layout->vtable->entries[i];
@@ -1076,7 +1174,7 @@ static void emit_vtable_instance(FILE *out, const AstNode *class_decl) {
         const char *impl_mangled = (impl_info != NULL) ? impl_info->mangled_name : impl->str1;
 
         fprintf(out, "    ");
-        if (impl->kind != AST_FUNC_DEF) {
+        if (impl->kind != AST_FUNC_DEF && !links_objects()) {
             /* No body exists anywhere for this slot's current
              * implementation -- see this function's own doc comment
              * above for why this can't be a function pointer at all. */
@@ -1292,6 +1390,15 @@ int codegen_check_aggregates(const AstNode *program) {
  * forward-declaring then fully defining the same tag in the same file is
  * fine, standard C's own rule and Vircon32's alike.
  */
+static int program_defines_class(const AstList *decls, const char *name) {
+    for (int i = 0; i < decls->count; i++) {
+        const AstNode *n = decls->items[i];
+        if (n->kind == AST_CLASS_DECL && n->str1 != NULL && strcmp(n->str1, name) == 0) return 1;
+        if (n->kind == AST_NAMESPACE_DECL && program_defines_class(&n->list, name)) return 1;
+    }
+    return 0;
+}
+
 static void emit_forward_declarations(FILE *out, const AstList *decls) {
     for (int i = 0; i < decls->count; i++) {
         const AstNode *n = decls->items[i];
@@ -2206,6 +2313,11 @@ static void emit_function_definition(FILE *out, const AstNode *func) {
  * functions below). */
 static void emit_method_prototype(FILE *out, const AstNode *class_decl, const AstNode *method) {
     if (method->kind == AST_FUNC_DEF) {
+        if (method_is_private(method)) {          /* see g_separate_unit */
+            FuncSemaInfo *pi = (FuncSemaInfo *)method->sema_info;
+            if (!private_method_needed(pi != NULL ? pi->mangled_name : method->str1)) return;
+            fprintf(out, "static ");
+        }
         emit_function_prototype(out, method); /* already this-injected -- print as-is */
         return;
     }
@@ -2215,12 +2327,21 @@ static void emit_method_prototype(FILE *out, const AstNode *class_decl, const As
 
     print_type(out, method->type);
     fprintf(out, " %s(", name);
+    if (method->str2 != NULL && strcmp(method->str2, "const") == 0) fprintf(out, "const ");
     print_class_type_name(out, class_decl->str1);
     fprintf(out, " *this");
     for (int p = 0; p < method->list.count; p++) {
         fprintf(out, ", ");
         AstNode *param = method->list.items[p];
-        print_type(out, param->type);
+        /* A reference parameter is a pointer in C, as it is in the
+         * definition in the file that has the body; call sites here pass
+         * the address (finalize_call). */
+        if (param->type != NULL && param->type->kind == AST_REFERENCE_TYPE) {
+            print_type(out, param->type->a);
+            fprintf(out, " *");
+        } else {
+            print_type(out, param->type);
+        }
         fprintf(out, " %s", param->str1);
     }
     fprintf(out, ");\n");
@@ -2274,18 +2395,10 @@ static void seen_names_add(SeenNames *seen, const char *name) {
     seen->names[seen->count++] = name;
 }
 
-typedef struct { char **names; int count, cap; } NameSet;
-
-static void nameset_add(NameSet *s, const char *name) {
-    for (int i = 0; i < s->count; i++) if (strcmp(s->names[i], name) == 0) return;
-    if (s->count == s->cap) { s->cap = s->cap ? s->cap * 2 : 64; s->names = realloc(s->names, (size_t)s->cap * sizeof *s->names); }
-    s->names[s->count++] = strdup(name);
-}
 
 /* C++ input: a prototype (a shared header's) for a function nothing defines and nothing uses is left out --
  * the stock compiler rejects it ("declared but not fully defined"). The names every identifier of the
  * program uses, and every function it defines, are gathered once. */
-static NameSet g_ident_uses, g_defined_funcs;
 static int g_proto_filter_ready = 0;
 
 static void collect_ident_uses(const AstNode *n, NameSet *uses) {
@@ -2309,10 +2422,6 @@ static void collect_defined_funcs(const AstList *decls, NameSet *defs) {
     }
 }
 
-static int nameset_has(const NameSet *s, const char *name) {
-    for (int i = 0; i < s->count; i++) if (strcmp(s->names[i], name) == 0) return 1;
-    return 0;
-}
 
 static int prototype_is_dead(const AstNode *n, const char *name) {
     if (g_c_mode || n->kind != AST_FUNC_DECL || !g_proto_filter_ready) return 0;
@@ -2352,6 +2461,11 @@ static void emit_function_definitions_classes(FILE *out, const AstList *decls) {
                 for (int j = 0; j < layout->methods.count; j++) {
                     AstNode *m = layout->methods.items[j];
                     if (m->kind == AST_FUNC_DEF) {
+                        if (method_is_private(m)) {      /* see g_separate_unit */
+                            FuncSemaInfo *pi = (FuncSemaInfo *)m->sema_info;
+                            if (!private_method_needed(pi != NULL ? pi->mangled_name : m->str1)) continue;
+                            fprintf(out, "static ");
+                        }
                         emit_function_definition(out, m);
                         fprintf(out, "\n");
                     }
@@ -3203,7 +3317,7 @@ static void emit_new_delete_runtime(FILE *out, const AstNode *class_decl) {
         fprintf(out, " *)");
         emit_obj_alloc(out, class_decl);
         fprintf(out, ";\n");
-        if (has_body) {
+        if (has_body || links_objects()) {   /* linked as objects: the body may be in another file */
             fprintf(out, "    %s(self", ctor_mangled);
             for (int p = start; p < m->list.count; p++) {
                 fprintf(out, ", %s", m->list.items[p]->str1);
@@ -3967,13 +4081,29 @@ static char *render_helpers(const AstNode *program, int *any_helper) {
     free(used.names);
 
     size_t total = got - tail_start + 1;
-    for (int i = 0; i < nchunks; i++) if (chunks[i].keep) total += chunks[i].len;
+    for (int i = 0; i < nchunks; i++) if (chunks[i].keep) total += chunks[i].len + 7;   /* + "static " */
     char *result = malloc(total + 1);
     size_t r = 0;
     for (int i = 0; i < nchunks; i++) {
         if (!chunks[i].keep) continue;
-        memcpy(result + r, chunks[i].text, chunks[i].len);
-        r += chunks[i].len;
+        const char *ctext = chunks[i].text;
+        size_t clen = chunks[i].len;
+        if (g_separate_unit && chunks[i].name[0] != '\0') {
+            /* a separately transpiled file: each file has its own copy (see g_separate_unit) */
+            const char *paren = memchr(ctext, '(', clen), *ls = paren;
+            while (ls != NULL && ls > ctext && ls[-1] != '\n') ls--;
+            if (ls != NULL) {
+                size_t pre = (size_t)(ls - ctext);
+                memcpy(result + r, ctext, pre);
+                r += pre;
+                memcpy(result + r, "static ", 7);
+                r += 7;
+                ctext += pre;
+                clen -= pre;
+            }
+        }
+        memcpy(result + r, ctext, clen);
+        r += clen;
         if (is_helper_name(chunks[i].name)) *any_helper = 1;
     }
     memcpy(result + r, buf + tail_start, got - tail_start);
@@ -4111,6 +4241,14 @@ void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
         for (int i = 0; i < g_c_fwd_tags.count; i++)
             fprintf(out, "struct %s;\n", g_c_fwd_tags.items[i]->str1);
     emit_forward_declarations(out, &program->list);
+    if (!g_c_mode)            /* `class X;` with X defined in another file */
+        for (int i = 0; i < g_cxx_fwd_tags.count; i++) {
+            int seen = 0;
+            for (int j = 0; j < i && !seen; j++)
+                seen = strcmp(g_cxx_fwd_tags.items[j]->str1, g_cxx_fwd_tags.items[i]->str1) == 0;
+            if (!seen && !program_defines_class(&program->list, g_cxx_fwd_tags.items[i]->str1))
+                fprintf(out, "struct %s;\n", g_cxx_fwd_tags.items[i]->str1);
+        }
     fprintf(out, "\n");
     emit_typedefs(out, &program->list);
     fprintf(out, "\n");
@@ -4120,6 +4258,7 @@ void codegen_run(const AstNode *program, FILE *out, int verbose_comments) {
      * handlers), so the prototypes go ahead of the variables there. */
     int globals_after = g_c_mode || g_globals_name_functions;   /* see g_globals_name_functions */
     if (!globals_after) emit_globals(out, &program->list);
+    if (links_objects()) collect_vtable_impls(&program->list);
     emit_function_prototypes_classes(out, &program->list);
     SeenNames seen = {0};
     emit_function_prototypes_free_functions(out, &program->list, &seen);

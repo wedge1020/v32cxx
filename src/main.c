@@ -58,6 +58,7 @@ extern int g_build_debug;
 extern int g_yield_quantum;
 extern const char *g_yield_func, *g_yield_counter;
 int g_unsigned_ops = 1;        /* cleared by --no-unsigned-ops */
+int g_separate_unit = 0;
 int g_v32cc_ops = 0;          /* --target=v32cc, or implied by a v32cc --compiler (driver.h) */
 static int g_target_given = 0; /* --target was on the command line */
 int g_silence_unused = 0;      /* set by --silence-unused-args */
@@ -842,6 +843,7 @@ int  main (int  argc, char **argv)
      * unsigned operations as C does, not as the stock compiler does: write the C for it, unless a --target
      * said otherwise. */
     if (!g_target_given && compiler_is_v32cc()) g_v32cc_ops = 1;
+    g_separate_unit = !require_main && !list_symbols && (g_v32cc_ops || g_target == TARGET_STANDARD);
 
     if (g_target == TARGET_STANDARD) {
         /* Cart-packing XML and the debug map are both Vircon32-
@@ -1080,6 +1082,9 @@ int  main (int  argc, char **argv)
              * visibility even on an otherwise-clean, successful run. */
             fprintf(stderr, "---- %d warning(s) in %s ----\n", sema_warnings, g_current_filename);
         }
+        /* -c on the file that has main is that program's own file, not one of
+         * its separately transpiled others (g_separate_unit, driver.h). */
+        if (g_separate_unit && sema_program_has_main(g_program)) g_separate_unit = 0;
         if (sema_errors > 0) {
             fprintf(stderr, "---- %d semantic error(s) in %s ----\n", sema_errors, g_current_filename);
             rc = 1;

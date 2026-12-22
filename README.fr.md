@@ -749,7 +749,7 @@ v32c++ -I path/to/v32c++ -o obj/game.c game.cpp
 | Option | Signification |
 | ------ | ------------- |
 | `-o file.c` | chemin de sortie (par défaut : le nom de l'entrée avec `.c` ; `nom-transpiled.c` si cela écraserait l'entrée, comme pour un fichier `.c` ; un dossier de sortie absent est créé) |
-| `-c` | n'exige pas de `main` (un fragment de bibliothèque/module) |
+| `-c` | n'exige pas de `main` (un fragment de bibliothèque/module) ; avec `--target=v32cc` ou `standard`, un fichier d'un programme transpilé seul et lié comme objet (voir `docs/C_INPUT.fr.md`, *Transpiler les fichiers un par un*) |
 | `-I dir`, `--include=dir` | ajoute un répertoire au chemin de recherche des `.hpp`/`.cpp` (répétable) |
 | `-D name[=value]`, `-U name` | définit / supprime la définition d'une macro |
 | `-v`, `-vv`, `-vvv` | progression ; plus des commentaires explicatifs dans le C généré ; plus des vidages de l'AST, sémantiques et d'abaissement et le journal des notes d'abaissement |

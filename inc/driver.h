@@ -147,6 +147,11 @@ extern int g_unsigned_ops;      /* cleared by --no-unsigned-ops */
  * operations. The signed-shift and unsigned-operation rewrites above are
  * replaced by `(unsigned)` casts where C reads an operand as unsigned. */
 extern int g_v32cc_ops;
+/* -c on a file with no main, with v32cc or standard C output: this file is one of several
+ * transpiled separately and linked as objects, so what C++ makes inline
+ * (bodies written in a class, implicit members, pure virtuals' bodies,
+ * new/delete helpers, vtables without a key function) is static here. */
+extern int g_separate_unit;
 extern int g_alloc_arena;       /* --alloc=arena */
 extern int g_heap_words;        /* --heap-words=N */
 extern int g_alloc_gc;          /* --alloc=gc (conservative mark-sweep; shares the arena's hook) */
