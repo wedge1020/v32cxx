@@ -898,6 +898,33 @@ côté du `.tone`), place les notes dans une table en ROM et définit `tunes_the
 `v32/synth.hpp` : `synth_play(tunes_theme)`, `synth_sfx(tunes_coin)`, `synth_note(...)` et `synth_update()` une fois
 par image. Un morceau coûte 2 mots par note au lieu d'un long VSND. Voir [`docs/SYNTH.fr.md`](docs/SYNTH.fr.md).
 
+### Cartes de tuiles : `#tilemap`
+
+`#tilemap NOM "niveau.tmx" ["Calque"]` lit un calque de tuiles d'une carte [Tiled](https://www.mapeditor.org) (le premier,
+sauf si un calque est nommé) et définit `NOM[y][x]`, une table en ROM avec la ligne 0 en haut, et les constantes
+`NOM_WIDTH`, `NOM_HEIGHT`, `NOM_TILE_WIDTH` et `NOM_TILE_HEIGHT`. C'est la même ligne que celle qu'accepte v32cc.
+
+```cpp
+#tilemap Level "maps/level.tmx"
+#tilemap Walls "maps/level.tmx" "walls"
+
+int sum = 0;
+for( int y = 0; y < Level_HEIGHT; y++ )
+    for( int x = 0; x < Level_WIDTH; x++ )
+        sum += Level[y][x];
+```
+
+Une case contient le numéro de la tuile dans son jeu de tuiles (`gid - firstgid`) ; une case vide vaut 0, comme la
+tuile 0. Les marques de retournement et de rotation sont abandonnées, avec un avertissement (`--warn-error=tilemap`). La
+carte est en lecture seule et, comme pour tout tableau ici, les indices ne sont pas vérifiés. Le fichier est cherché comme
+celui de `#tone` (à côté du source, puis dans les chemins `-I`) et figure dans la sortie de `-MD`. Les cartes infinies ne
+sont pas lues.
+
+Pour v32cc la ligne lui est transmise, avec le chemin réécrit (v32cc 20261224-dev ou plus récent) ; pour le compilateur
+officiel les nombres sont écrits dans le C généré sous forme de table en ROM. Dans un programme de plusieurs fichiers,
+écrivez la ligne dans chaque `.cpp` qui utilise la carte, ou dans un `.hpp` qu'ils incluent (un `.h`, transmis tel quel,
+n'est pas lu pour les indications). Deux lignes `#tilemap` de même nom doivent désigner le même fichier et le même calque.
+
 ### Scripts de compilation
 
 Chaque fois que le XML est écrit, v32c++ écrit aussi `Make.sh` (bash) et

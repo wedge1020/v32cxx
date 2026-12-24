@@ -886,6 +886,32 @@ reproductor de `v32/synth.hpp`: `synth_play(tunes_theme)`, `synth_sfx(tunes_coin
 `synth_update()` una vez por fotograma. Una canción ocupa 2 palabras por nota en lugar de un largo VSND. Ver
 [`docs/SYNTH.es.md`](docs/SYNTH.es.md).
 
+### Mapas de tiles: `#tilemap`
+
+`#tilemap NOMBRE "nivel.tmx" ["Capa"]` lee una capa de tiles de un mapa de [Tiled](https://www.mapeditor.org) (la primera,
+salvo que se nombre una) y define `NOMBRE[y][x]`, una tabla en ROM con la fila 0 arriba, y las constantes `NOMBRE_WIDTH`,
+`NOMBRE_HEIGHT`, `NOMBRE_TILE_WIDTH` y `NOMBRE_TILE_HEIGHT`. Es la misma línea que admite v32cc.
+
+```cpp
+#tilemap Level "maps/level.tmx"
+#tilemap Walls "maps/level.tmx" "walls"
+
+int sum = 0;
+for( int y = 0; y < Level_HEIGHT; y++ )
+    for( int x = 0; x < Level_WIDTH; x++ )
+        sum += Level[y][x];
+```
+
+Cada celda es el número del tile dentro de su tileset (`gid - firstgid`); una celda vacía vale 0, como el tile 0. Las
+marcas de volteo y giro se descartan, con un aviso (`--warn-error=tilemap`). El mapa es de solo lectura y, como en
+cualquier array aquí, los índices no se comprueban. El archivo se busca como el de `#tone` (junto al fuente y luego en las
+rutas `-I`) y aparece en la salida de `-MD`. No se leen mapas infinitos.
+
+Para v32cc la línea se le pasa tal cual, con la ruta reescrita (v32cc 20261224-dev o posterior); para el compilador
+oficial los números se escriben en el C generado como una tabla en ROM. En un programa de varios archivos, escribe la línea
+en cada `.cpp` que use el mapa, o en un `.hpp` que incluyan (en un `.h`, que pasa sin tocar, no se leen las indicaciones).
+Dos líneas `#tilemap` con el mismo nombre deben nombrar el mismo archivo y la misma capa.
+
 ### Scripts de compilación
 
 Siempre que se escribe el XML, v32c++ escribe también `Make.sh` (bash) y

@@ -1138,6 +1138,7 @@ int  main (int  argc, char **argv)
                 /* -g with v32cc as the compiler: the C++ lines have to reach it, so the markers go in without --line-markers */
                 g_build_debug = emit_debug;
                 codegen_set_line_markers(line_markers || (emit_debug && compiler_is_v32cc()), input_filename);
+                prescan_tilemap_refs(output_filename);
                 codegen_run(g_program, out, verbosity >= 2);
                 fclose(out);
                 if (verbosity >= 1) printf("wrote generated Vircon32 C to %s\n", output_filename);

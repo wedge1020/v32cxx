@@ -852,6 +852,32 @@ format v32lua, v32cc, V32BASIC and v32as share), adds one `#sound` per waveform 
 `v32/synth.hpp`: `synth_play(tunes_theme)`, `synth_sfx(tunes_coin)`, `synth_note(...)`, and `synth_update()` once a
 frame. A song costs 2 words a note instead of a long VSND. See [`docs/SYNTH.md`](docs/SYNTH.md).
 
+### Tile maps: `#tilemap`
+
+`#tilemap NAME "level.tmx" ["Layer"]` reads one tile layer of a [Tiled](https://www.mapeditor.org) map (the first one,
+unless a layer is named) and defines `NAME[y][x]`, a table in ROM with row 0 at the top, and the constants `NAME_WIDTH`,
+`NAME_HEIGHT`, `NAME_TILE_WIDTH` and `NAME_TILE_HEIGHT`. It is the same line v32cc takes.
+
+```cpp
+#tilemap Level "maps/level.tmx"
+#tilemap Walls "maps/level.tmx" "walls"
+
+int sum = 0;
+for( int y = 0; y < Level_HEIGHT; y++ )
+    for( int x = 0; x < Level_WIDTH; x++ )
+        sum += Level[y][x];
+```
+
+A cell is the tile's number in its tileset (`gid - firstgid`); an empty cell reads 0, as tile 0 does. Flip and turn marks
+are dropped, with a warning (`--warn-error=tilemap`). The map is read-only and, as with any array here, the indexes are not
+checked. The file is looked up like a `#tone` file (beside the source file, then the `-I` paths) and listed by `-MD`.
+Infinite maps are not read.
+
+For v32cc the line is passed on to it, with the path rewritten (v32cc 20261224-dev or later); for the stock compiler the
+numbers are written into the generated C as a ROM table. In a program of several files, write the line in each `.cpp` that
+uses the map, or in a `.hpp` they include (a pass-through `.h` is not read for hints). Two `#tilemap` lines with one name
+must name the same file and layer.
+
 ### Build scripts
 
 Whenever  the  XML  is  written,  v32c++  also  writes  `Make.sh`  (bash)

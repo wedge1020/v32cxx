@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "23 de diciembre de 2026" "v32c++ 20261223-dev" "Comandos de usuario"
+.TH V32C++ 1 "24 de diciembre de 2026" "v32c++ 20261224-dev" "Comandos de usuario"
 .SH NOMBRE
 v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .SH SINOPSIS
@@ -1555,6 +1555,29 @@ original dada en la indicación (
 .IR .png ", " .wav ,
 la que sea) solo importa para localizar el recurso de origen, no para lo que viaja en
 el cartucho.
+.PP
+.BI "#tilemap " NOMBRE " \(dq" nivel.tmx "\(dq [\(dq" Capa \(dq]
+lee una capa de tiles de un mapa de Tiled (la primera, salvo que se nombre una) y define
+.IB NOMBRE [y][x]\fR,
+una tabla de solo lectura en ROM con la fila 0 arriba, y las constantes
+.IB NOMBRE _WIDTH\fR,
+.IB NOMBRE _HEIGHT\fR,
+.IB NOMBRE _TILE_WIDTH
+y
+.IB NOMBRE _TILE_HEIGHT\fR.
+Cada celda es el número del tile dentro de su tileset (gid \- firstgid); una celda vacía vale 0. Las marcas de volteo y
+giro se descartan, con un aviso
+.RB ( \-\-warn\-error=tilemap ).
+Los índices no se comprueban. El archivo se busca junto al fuente y luego en las rutas
+.BR \-I ,
+y aparece en la salida de
+.BR \-MD .
+Para v32cc (20261224\-dev o posterior) la línea se le pasa con la ruta reescrita; para el compilador oficial los números
+se escriben en el C generado. En un programa de varios archivos, escriba la línea en cada
+.I .cpp
+que use el mapa, o en un
+.I .hpp
+que incluyan. No se leen mapas infinitos.
 .PP
 .BI "#tone " NOMBRE " \(dq" archivo.tone \(dq
 lee un archivo de V32SYNTH (instrumentos, canciones y efectos de sonido en MML) y

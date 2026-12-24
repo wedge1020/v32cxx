@@ -1,6 +1,14 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261224-dev
+
+- **Tiled maps: `#tilemap NAME "level.tmx" ["Layer"]`**, the line v32cc takes. `NAME[y][x]` is a table in ROM, with
+  `NAME_WIDTH`, `NAME_HEIGHT`, `NAME_TILE_WIDTH` and `NAME_TILE_HEIGHT`. With `--target=v32cc` the line is passed on to
+  v32cc (20261224-dev or later); for the stock compiler the numbers are written into the generated C
+  (`src/prescan.c`, `src/lower.c`, `src/codegen.c`). Works across linked files; flip marks are dropped with a warning
+  (new kind `tilemap`). The reader is `src/tmx.c` / `inc/tmx.h`. Tests: `tests/tilemap.sh`, `tests/221sample.cpp`.
+
 ## 20261223-dev
 
 - **Fix: integer constants above 0x7FFFFFFF where `long` has 32 bits** (every Windows build, 32-bit systems, WebAssembly): `0xF0000000`

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include "lower.h"
+#include "prescan.h" /* prescan_find_tilemap */
 #include "generic.h"
 #include "sema.h"
 #include "driver.h" /* g_uses_new_or_delete -- see its own doc comment there */
@@ -10122,9 +10123,52 @@ static int rom_uses_name(AstNode *n, const char *name) {
     return 0;
 }
 
-static void rom_rewrite(AstNode **slot, const char *name, const char *fn, int count) {
+/* a #tilemap is two-dimensional, `width` wide (else 0): its ROM words are one row after another, so
+ * NAME[y][x] is word y * width + x, and NAME[y] alone the address of row y */
+static int rom_row(const AstNode *n, const char *name) {
+    return n != NULL && n->kind == AST_SUBSCRIPT && n->a != NULL && n->a->kind == AST_IDENT && n->a->str1 &&
+           !strcmp(n->a->str1, name);
+}
+
+static AstNode *rom_binop(const char *op, AstNode *a, AstNode *b, int line) {
+    AstNode *n = ast_new(AST_BINOP, line);
+    n->str1 = strdup(op);
+    n->a = a;
+    n->b = b;
+    return n;
+}
+
+static AstNode *rom_offset(AstNode *y, int width, int line) {
+    AstNode *w = ast_new(AST_INT_LIT, line);
+    w->ival = width;
+    return rom_binop("*", y, w, line);
+}
+
+static void rom_rewrite(AstNode **slot, const char *name, const char *fn, int count, int width) {
     AstNode *n = *slot;
     if (n == NULL) return;
+    if (width > 0 && n->kind == AST_SIZEOF && rom_row(n->a, name)) {
+        AstNode *lit = ast_new(AST_INT_LIT, n->line);
+        lit->ival = width;
+        *slot = lit;
+        return;
+    }
+    if (width > 0 && n->kind == AST_SUBSCRIPT && rom_row(n->a, name)) {
+        AstNode *call = ast_new(AST_CALL, n->line);
+        call->a = ast_ident(fn, n->line);
+        rom_rewrite(&n->a->b, name, fn, count, width);
+        rom_rewrite(&n->b, name, fn, count, width);
+        n->b = rom_binop("+", rom_offset(n->a->b, width, n->line), n->b, n->line);
+        n->a = call;
+        return;
+    }
+    if (width > 0 && rom_row(n, name)) {
+        AstNode *call = ast_new(AST_CALL, n->line);
+        call->a = ast_ident(fn, n->line);
+        rom_rewrite(&n->b, name, fn, count, width);
+        *slot = rom_binop("+", call, rom_offset(n->b, width, n->line), n->line);
+        return;
+    }
     if (n->kind == AST_SIZEOF && n->a && n->a->kind == AST_IDENT && n->a->str1 && !strcmp(n->a->str1, name)) {
         AstNode *lit = ast_new(AST_INT_LIT, n->line);
         lit->ival = count;
@@ -10137,28 +10181,36 @@ static void rom_rewrite(AstNode **slot, const char *name, const char *fn, int co
         *slot = c;
         return;
     }
-    rom_rewrite(&n->a, name, fn, count);
-    rom_rewrite(&n->b, name, fn, count);
-    rom_rewrite(&n->c, name, fn, count);
-    rom_rewrite(&n->d, name, fn, count);
-    for (int i = 0; i < n->list.count; i++) rom_rewrite(&n->list.items[i], name, fn, count);
+    rom_rewrite(&n->a, name, fn, count, width);
+    rom_rewrite(&n->b, name, fn, count, width);
+    rom_rewrite(&n->c, name, fn, count, width);
+    rom_rewrite(&n->d, name, fn, count, width);
+    for (int i = 0; i < n->list.count; i++) rom_rewrite(&n->list.items[i], name, fn, count, width);
 }
 
 static void v32_rom_data(AstNode *program) {
     for (int i = 0; i < program->list.count; i++) {
         AstNode *d = program->list.items[i];
-        if (d->kind != AST_VAR_DECL || !(d->attr_flags & ATTR_ROM) || d->str1 == NULL) continue;
+        if (d->kind != AST_VAR_DECL || d->str1 == NULL) continue;
+        const TilemapHint *map = prescan_find_tilemap(d->str1);
+        if (map != NULL ? TILEMAPS_BY_V32CC : !(d->attr_flags & ATTR_ROM)) continue;
         const AstNode *t = c_resolved_type(d->type);
         if (t == NULL || t->kind != AST_ARRAY_TYPE || d->a == NULL || d->a->kind != AST_INIT_LIST) {
             v32_warnf("rom", "%s:%d: warning: '%s': __attribute__((rom)) needs a file-scope array with a braced initializer; kept as an ordinary global\n", d->file ? d->file : "?", d->line, d->str1);
             continue;
         }
-        int len = t->ival > 0 ? t->ival : d->a->list.count;
+        int len = map != NULL ? map->width * map->height : t->ival > 0 ? t->ival : d->a->list.count;
         char **lines = calloc((size_t)len + 1, sizeof(char *));
         int ok = 1;
         for (int k = 0; k < len && ok; k++) {
             char buf[64];
-            if (k < d->a->list.count) {
+            if (map != NULL) {                  /* rows of numbers */
+                if (!rom_element_text(d->a->list.items[k / map->width]->list.items[k % map->width], buf, sizeof buf))
+                    ok = 0;
+                else lines[k] = NULL;
+            }
+            if (map != NULL) {
+            } else if (k < d->a->list.count) {
                 if (!rom_element_text(d->a->list.items[k], buf, sizeof buf)) ok = 0;
             } else strcpy(buf, "integer 0");
             lines[k] = strdup(buf);
@@ -10188,14 +10240,16 @@ static void v32_rom_data(AstNode *program) {
         ast_list_append(&body->list, as);
         AstNode *f = ast_new(AST_FUNC_DEF, d->line);
         f->str1 = strdup(fn);
-        f->type = ast_wrap_pointer(ast_clone_expr(t->a), d->line);
+        const AstNode *elem = t->a;
+        if (map != NULL) elem = c_resolved_type(t->a)->a;       /* int *, not a pointer to a row */
+        f->type = ast_wrap_pointer(ast_clone_expr(elem), d->line);
         f->access = ACC_PUBLIC;
         f->a = body;
         for (int k = 0; k < program->list.count; k++) {
             AstNode *g = program->list.items[k];
             if (g == d) continue;
             if (g->kind == AST_FUNC_DEF && rom_uses_name(g, d->str1)) continue;
-            rom_rewrite(&program->list.items[k], d->str1, fn, len);
+            rom_rewrite(&program->list.items[k], d->str1, fn, len, map != NULL ? map->width : 0);
         }
         program->list.items[i] = f;   /* the declaration becomes the function, in place */
         /* hoist to the front so every use sees it first */

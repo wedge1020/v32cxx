@@ -850,6 +850,8 @@ static void emit_globals(FILE *out, const AstList *decls) {
     int any = 0;
     for (int i = 0; i < decls->count; i++) {
         const AstNode *n = decls->items[i];
+        if (n->kind == AST_VAR_DECL && TILEMAPS_BY_V32CC && prescan_find_tilemap(n->str1) != NULL)
+            continue;                           /* v32cc's #tilemap declares it */
         if (n->kind == AST_VAR_DECL) {
             /* `extern int x;` that nothing here defines: in a -c file it names a
              * variable another file defines and stays a declaration (C++ input
@@ -3918,6 +3920,12 @@ static void emit_cart_hint_defines(FILE *out) {
     }
     for (int i = 0; i < g_cart_sounds.count; i++) {
         fprintf(out, "#define %s %d\n", g_cart_sounds.items[i].name, i);
+    }
+    for (int i = 0; TILEMAPS_BY_V32CC && i < prescan_tilemap_count(); i++) {
+        const TilemapHint *m = prescan_tilemap(i);
+        fprintf(out, "#tilemap %s \"%s\"", m->name, m->ref);
+        if (m->layer != NULL) fprintf(out, " \"%s\"", m->layer);
+        fputc('\n', out);
     }
 }
 

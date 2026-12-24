@@ -12,6 +12,9 @@ FILE *v32_fopen_out(const char *path, const char *mode);   /* pathutil.h (whose 
 #include "stdstring.h"
 #include "macro.h"
 #include "v32synth.h"
+char *path_relative_to(const char *from_dir, const char *target);    /* pathutil.c (path_dirname here is our own) */
+#include "tmx.h"
+#include "driver.h"
 
 /* ---- tiny growable path-set --------------------------------------------
  * Used three times: the #pragma-once set, the inclusion stack, and the
@@ -1218,6 +1221,9 @@ static int g_seen_hint_count = 0, g_seen_hint_cap = 0;
  * the next one is sound g_sound_hints (the waves #tone adds need their ids) */
 static int g_sound_hints = 0;
 
+/* A hint's name is taken: reported (as `kind` here), -1.  Else it is taken from now on, 0. */
+static int take_hint_name(const char *start, size_t len, const char *kind, const char *path, int lineno);
+
 static int check_cart_hint_name(const char *line, const char *path, int lineno) {
     const char *p = line;
     while (*p == ' ' || *p == '\t') p++;
@@ -1234,6 +1240,12 @@ static int check_cart_hint_name(const char *line, const char *path, int lineno) 
     if (*p != ' ' && *p != '\t') return 0;
     while (*p == ' ' || *p == '\t') p++;
     if (*p != '"') return 0;               /* not a hint the lexer takes: it passes through */
+    if (take_hint_name(start, len, kind, path, lineno) != 0) return -1;
+    if (kind[0] == 's') g_sound_hints++;
+    return 0;
+}
+
+static int take_hint_name(const char *start, size_t len, const char *kind, const char *path, int lineno) {
     for (int i = 0; i < g_seen_hint_count; i++) {
         SeenHint *h = &g_seen_hints[i];
         if (strlen(h->name) != len || strncmp(h->name, start, len) != 0) continue;
@@ -1252,7 +1264,6 @@ static int check_cart_hint_name(const char *line, const char *path, int lineno) 
     g_seen_hints[g_seen_hint_count].file = path;
     g_seen_hints[g_seen_hint_count].line = lineno;
     g_seen_hint_count++;
-    if (kind[0] == 's') g_sound_hints++;
     return 0;
 }
 
@@ -1418,6 +1429,167 @@ done:
     free(file);
     free(name);
     return rc;
+}
+
+/* ---- `#tilemap NAME "level.tmx" ["Layer"]` ---------------------------------
+ *
+ * v32cc's directive.  The map is read at its line (errors are reported there); at the end of the
+ * pre-scan the declarations of every map go AHEAD of the program's text, so that NAME is a global name
+ * wherever the hint was written, as a #texture's is:
+ *   #define NAME_WIDTH w              (and _HEIGHT, _TILE_WIDTH, _TILE_HEIGHT)
+ *   const int NAME[h][w] = {{...}, ...};
+ * The same line again (another file of the program) is one map.  For v32cc the array is not printed
+ * (codegen.c writes a #tilemap line); for the stock compiler lower.c puts it in ROM. */
+typedef struct {
+    TilemapHint pub;
+    TmxLayer map;
+    const char *file;           /* the hint's place */
+    int line;
+} Tilemap;
+static Tilemap *g_tilemaps = NULL;
+static int g_tilemap_count = 0;
+
+int prescan_tilemap_count(void) { return g_tilemap_count; }
+const TilemapHint *prescan_tilemap(int i) { return &g_tilemaps[i].pub; }
+
+const TilemapHint *prescan_find_tilemap(const char *name) {
+    for (int i = 0; name != NULL && i < g_tilemap_count; i++)
+        if (strcmp(g_tilemaps[i].pub.name, name) == 0) return &g_tilemaps[i].pub;
+    return NULL;
+}
+
+void prescan_tilemap_refs(const char *output) {
+    char *dir = path_dirname(output);
+    for (int i = 0; i < g_tilemap_count; i++)
+        g_tilemaps[i].pub.ref = path_relative_to(dir, g_tilemaps[i].pub.found);
+    free(dir);
+}
+
+static const char *const g_tilemap_suffix[] = { "WIDTH", "HEIGHT", "TILE_WIDTH", "TILE_HEIGHT" };
+static int tilemap_size(const TmxLayer *m, int k) {
+    return k == 0 ? m->width : k == 1 ? m->height : k == 2 ? m->tile_width : m->tile_height;
+}
+
+/* the sizes, for this file's own #if */
+static int tilemap_macros(const Tilemap *t) {
+    for (int k = 0; k < 4; k++) {
+        char spec[300];
+        snprintf(spec, sizeof spec, "%s_%s=%d", t->pub.name, g_tilemap_suffix[k], tilemap_size(&t->map, k));
+        if (macro_define_cmdline(spec) == NULL) return -1;
+    }
+    return 0;
+}
+
+static int tilemap_directive(const char *rest, const char *path, int lineno, char *const *dirs, int ndirs) {
+    const char *p = rest;
+    while (*p == ' ' || *p == '\t') p++;
+    const char *n0 = p;
+    while (isalnum((unsigned char)*p) || *p == '_') p++;
+    size_t nlen = (size_t)(p - n0);
+    while (*p == ' ' || *p == '\t') p++;
+    const char *f0 = p + 1, *f1 = *p == '"' ? strchr(f0, '"') : NULL;
+    const char *l0 = NULL, *l1 = NULL;
+    if (f1 != NULL) {
+        p = f1 + 1;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p == '"' && (l1 = strchr(p + 1, '"')) != NULL) {
+            l0 = p + 1;
+            p = l1 + 1;
+        }
+        while (*p == ' ' || *p == '\t' || *p == '\r') p++;
+    }
+    if (nlen == 0 || nlen > 200 || isdigit((unsigned char)*n0) || f1 == NULL ||
+        !(*p == '\0' || *p == '\n' || (*p == '/' && (p[1] == '/' || p[1] == '*')))) {
+        fprintf(stderr, "%s:%d: error: #tilemap expects a name, a quoted file and a quoted layer: "
+                        "#tilemap NAME \"level.tmx\" [\"Layer\"]\n", path, lineno);
+        return -1;
+    }
+    char *name = strndup(n0, nlen);
+    char *file = strndup(f0, (size_t)(f1 - f0));
+    char *layer = l0 != NULL ? strndup(l0, (size_t)(l1 - l0)) : NULL;
+    char *found = resolve_include(file, 0, path, dirs, ndirs);
+    char *canon = NULL;
+    char err[512];
+    int rc = -1;
+    if (found == NULL) {
+        fprintf(stderr, "%s:%d: error: #tilemap %s: cannot find \"%s\"\n", path, lineno, name, file);
+        goto done;
+    }
+    canon = canonical_path(found);
+    for (int i = 0; i < g_tilemap_count; i++) {
+        const TilemapHint *h = &g_tilemaps[i].pub;
+        if (strcmp(h->name, name) != 0) continue;
+        if (strcmp(h->canon, canon) != 0 || (h->layer == NULL) != (layer == NULL) ||
+            (layer != NULL && strcmp(h->layer, layer) != 0)) {
+            fprintf(stderr, "%s:%d: error: #tilemap %s is already another file or layer (at %s:%d)\n",
+                    path, lineno, name, g_tilemaps[i].file, g_tilemaps[i].line);
+            goto done;
+        }
+        rc = tilemap_macros(&g_tilemaps[i]);
+        goto done;
+    }
+    if (take_hint_name(name, nlen, "tilemap", path, lineno) != 0) goto done;
+    {
+        Tilemap t;
+        memset(&t, 0, sizeof t);
+        dep_add(found);
+        if (tmx_read(found, layer, &t.map, err, sizeof err) != 0) {
+            fprintf(stderr, "%s:%d: error: #tilemap %s: %s\n", path, lineno, name, err);
+            goto done;
+        }
+        if (t.map.flipped > 0)
+            v32_warnf("tilemap", "%s:%d: warning: #tilemap \"%s\": flip marks dropped; %d tiles\n",
+                      path, lineno, file, t.map.flipped);
+        t.pub.name = strdup(name);
+        t.pub.found = strdup(found);
+        t.pub.canon = strdup(canon);
+        t.pub.layer = layer != NULL ? strdup(layer) : NULL;
+        t.pub.width = t.map.width;
+        t.pub.height = t.map.height;
+        t.file = prescan_intern_filename(path);
+        t.line = lineno;
+        g_tilemaps = realloc(g_tilemaps, sizeof *g_tilemaps * (size_t)(g_tilemap_count + 1));
+        g_tilemaps[g_tilemap_count++] = t;
+        rc = tilemap_macros(&t);
+    }
+done:
+    free(canon);
+    free(found);
+    free(layer);
+    free(file);
+    free(name);
+    return rc;
+}
+
+/* the maps' declarations, then the program's text `body` (which is closed) */
+static FILE *tilemap_prelude(FILE *body) {
+    FILE *out = compat_tmpfile();
+    if (out == NULL) {
+        perror("tmpfile");
+        fclose(body);
+        return NULL;
+    }
+    for (int i = 0; i < g_tilemap_count; i++) {
+        const Tilemap *t = &g_tilemaps[i];
+        for (int k = 0; k < 4; k++) {
+            emit_marker(out, t->line, t->file);
+            fprintf(out, "#define %s_%s %d\n", t->pub.name, g_tilemap_suffix[k], tilemap_size(&t->map, k));
+        }
+        emit_marker(out, t->line, t->file);
+        fprintf(out, "%sconst int %s[%d][%d] = {", g_separate_unit ? "static " : "", t->pub.name,
+                t->map.height, t->map.width);
+        for (int y = 0; y < t->map.height; y++) {
+            fputs(y ? ",{" : "{", out);
+            for (int x = 0; x < t->map.width; x++)
+                fprintf(out, "%s%u", x ? "," : "", t->map.tiles[(size_t)y * t->map.width + x]);
+            fputc('}', out);
+        }
+        fputs("};\n", out);
+    }
+    rewind(body);
+    for (int c; (c = fgetc(body)) != EOF; ) fputc(c, out);
+    fclose(body);
+    return out;
 }
 
 int prescan_write_deps(const char *file, const char *target, const char *const *inputs, int ninputs,
@@ -1858,6 +2030,16 @@ static int expand_file_mode_impl(const char *path, FILE *out,
         else if (word[0] == '\0') {
             /* the null directive: a lone '#' */
         }
+        else if (strcmp(word, "tilemap") == 0) {
+            /* (see tilemap_directive); like #tone, not read in a pass-through .h */
+            if (!harvest) {
+                if (tilemap_directive(rest, path, lineno, dirs, ndirs) != 0) rc = -1;
+                emit_blank_lines(out, nphys);
+            }
+            free(word);
+            free(line);
+            continue;
+        }
         else if (strcmp(word, "tone") == 0) {
             /* V32SYNTH (see tone_directive); a pass-through .h is not ours to read */
             if (!harvest) {
@@ -1966,6 +2148,8 @@ FILE *prescan_expand_many(const char *const *input_filenames, int nfiles, char *
         }
     }
     g_link_tu = -1;
+    if (g_tilemap_count > 0 && (out = tilemap_prelude(out)) == NULL)
+        return NULL;
     rewind(out);
     return out;
 }

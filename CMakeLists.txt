@@ -265,6 +265,7 @@ set(V32CXX_CORE_SRC
     src/ast.c
     src/symtab.c
     src/prescan.c
+    src/tmx.c
     src/sema.c
     src/lower.c
     src/codegen.c

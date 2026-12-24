@@ -8,6 +8,7 @@ typedef struct { const char *name; const char *what; } WarnKind;
 
 static const WarnKind g_kinds[] = {
     { "rom",                 "an __attribute__((rom)) array that cannot be placed in ROM" },
+    { "tilemap",             "a #tilemap with flipped or turned tiles (their marks are dropped)" },
     { "unsigned",            "`unsigned` is treated as plain int" },
     { "dropped-args",        "arguments given to a function declared without parameters are dropped" },
     { "lib-duplicate",       "a symbol defined in two members of a library" },

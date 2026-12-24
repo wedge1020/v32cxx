@@ -152,6 +152,8 @@ extern int g_v32cc_ops;
  * (bodies written in a class, implicit members, pure virtuals' bodies,
  * new/delete helpers, vtables without a key function) is static here. */
 extern int g_separate_unit;
+/* C for v32cc (not --target=standard) keeps the source's #tilemap line: v32cc puts the map in ROM */
+#define TILEMAPS_BY_V32CC (g_v32cc_ops && g_target == TARGET_VIRCON32)
 extern int g_alloc_arena;       /* --alloc=arena */
 extern int g_heap_words;        /* --heap-words=N */
 extern int g_alloc_gc;          /* --alloc=gc (conservative mark-sweep; shares the arena's hook) */

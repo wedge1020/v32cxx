@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "23 décembre 2026" "v32c++ 20261223-dev" "Commandes utilisateur"
+.TH V32C++ 1 "24 décembre 2026" "v32c++ 20261224-dev" "Commandes utilisateur"
 .SH NOM
 v32c++, v32c \- transpile un sous-ensemble de C++ (ou de C) en C Vircon32
 .SH SYNOPSIS
@@ -1567,6 +1567,29 @@ l'extension d'origine donnée dans l'indication (
 .IR .png ", " .wav ,
 quelle qu'elle soit) ne sert qu'à localiser la ressource source, non à ce qui
 voyage dans la cartouche.
+.PP
+.BI "#tilemap " NOM " \(dq" niveau.tmx "\(dq [\(dq" Calque \(dq]
+lit un calque de tuiles d'une carte Tiled (le premier, sauf si un calque est nommé) et définit
+.IB NOM [y][x]\fR,
+une table en lecture seule en ROM avec la ligne 0 en haut, et les constantes
+.IB NOM _WIDTH\fR,
+.IB NOM _HEIGHT\fR,
+.IB NOM _TILE_WIDTH
+et
+.IB NOM _TILE_HEIGHT\fR.
+Une case contient le numéro de la tuile dans son jeu de tuiles (gid \- firstgid) ; une case vide vaut 0. Les marques de
+retournement et de rotation sont abandonnées, avec un avertissement
+.RB ( \-\-warn\-error=tilemap ).
+Les indices ne sont pas vérifiés. Le fichier est cherché à côté du source, puis dans les chemins
+.BR \-I ,
+et figure dans la sortie de
+.BR \-MD .
+Pour v32cc (20261224\-dev ou plus récent) la ligne lui est transmise avec le chemin réécrit ; pour le compilateur
+officiel les nombres sont écrits dans le C généré. Dans un programme de plusieurs fichiers, écrivez la ligne dans chaque
+.I .cpp
+qui utilise la carte, ou dans un
+.I .hpp
+qu'ils incluent. Les cartes infinies ne sont pas lues.
 .PP
 .BI "#tone " NOM " \(dq" fichier.tone \(dq
 lit un fichier V32SYNTH (instruments, morceaux et effets sonores en MML) et

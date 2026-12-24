@@ -13,7 +13,7 @@
  *   unsigned dropped-args lib-duplicate build-script cart-name
  *   vector-destructor ptr-return-write compound-side-effect macro-redefined
  *   include-guard include-in-body sdk-header-missing pragma static-assert
- *   bit-field undefined-reference no-effect dynamic-cast
+ *   bit-field undefined-reference no-effect dynamic-cast tilemap
  */
 
 /* Prints a warning (format as for printf, ending in a newline) and counts

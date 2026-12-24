@@ -1,4 +1,4 @@
-.TH VIDEO.HPP 3v32 "December 23, 2026" "v32c++ 20261223-dev" "v32c++ Library"
+.TH VIDEO.HPP 3v32 "December 24, 2026" "v32c++ 20261224-dev" "v32c++ Library"
 .SH NAME
 v32/video.hpp \- C++ helpers for the Vircon32 GPU
 .SH SYNOPSIS

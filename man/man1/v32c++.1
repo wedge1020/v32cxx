@@ -1,4 +1,4 @@
-.TH V32C++ 1 "December 23, 2026" "v32c++ 20261223-dev" "User Commands"
+.TH V32C++ 1 "December 24, 2026" "v32c++ 20261224-dev" "User Commands"
 .SH NAME
 v32c++, v32c \- transpile a subset of C/C++ to Vircon32 C
 .SH SYNOPSIS
@@ -1533,6 +1533,29 @@ is then usable anywhere an integer constant would be, as an argument to
 whatever texture/sound-selecting function the target program calls.
 A name can be used once: two hints with the same name (two textures, two sounds,
 or a texture and a sound) are an error naming both lines.
+.PP
+.BI "#tilemap " NAME " \(dq" level.tmx "\(dq [\(dq" Layer \(dq]
+reads one tile layer of a Tiled map (the first one unless a layer is named) and defines
+.IB NAME [y][x]\fR,
+a read-only table in ROM with row 0 at the top, and the constants
+.IB NAME _WIDTH\fR,
+.IB NAME _HEIGHT\fR,
+.IB NAME _TILE_WIDTH
+and
+.IB NAME _TILE_HEIGHT\fR.
+A cell is the tile's number in its tileset (gid \- firstgid); an empty cell reads 0. Flip and turn marks are dropped,
+with a warning
+.RB ( \-\-warn\-error=tilemap ).
+Indexes are not checked. The file is looked up beside the source file, then in the
+.B \-I
+paths, and is listed by
+.BR \-MD .
+For v32cc (20261224\-dev or later) the line is passed on to it with the path rewritten; for the stock compiler the
+numbers are written into the generated C. In a program of several files, write the line in each
+.I .cpp
+that uses the map, or in a
+.I .hpp
+they include. Infinite maps are not read.
 .PP
 .BI "#tone " NAME " \(dq" file.tone \(dq
 reads a V32SYNTH file (instruments, songs and sound effects in MML) and
