@@ -1259,7 +1259,7 @@ static int take_hint_name(const char *start, size_t len, const char *kind, const
         g_seen_hint_cap = g_seen_hint_cap ? g_seen_hint_cap * 2 : 16;
         g_seen_hints = realloc(g_seen_hints, sizeof(SeenHint) * (size_t)g_seen_hint_cap);
     }
-    g_seen_hints[g_seen_hint_count].name = strndup(start, len);
+    g_seen_hints[g_seen_hint_count].name = compat_strndup(start, len);
     g_seen_hints[g_seen_hint_count].kind = kind;
     g_seen_hints[g_seen_hint_count].file = path;
     g_seen_hints[g_seen_hint_count].line = lineno;
@@ -1327,9 +1327,9 @@ static int tone_directive(const char *rest, const char *path, int lineno, FILE *
         fprintf(stderr, "%s:%d: error: #tone expects a name and a quoted file: #tone NAME \"file.tone\"\n", path, lineno);
         return -1;
     }
-    char *name = strndup(n0, nlen);
+    char *name = compat_strndup(n0, nlen);
     const char *f0 = p + 1;
-    char *file = strndup(f0, (size_t)(strchr(f0, '"') - f0));
+    char *file = compat_strndup(f0, (size_t)(strchr(f0, '"') - f0));
     int rc = 0;
     char *found = NULL, *canon = NULL;
     V32SDoc *doc = NULL;
@@ -1407,7 +1407,7 @@ static int tone_directive(const char *rest, const char *path, int lineno, FILE *
             char *e = strchr(l, '\n');
             size_t len = e ? (size_t)(e - l) + 1 : strlen(l);
             if (strncmp(l, "#define", 7) == 0) {
-                char *one = strndup(l, len);
+                char *one = compat_strndup(l, len);
                 tone_put(&text, one);
                 if (e == NULL) tone_put(&text, "\n");
                 free(one);
@@ -1504,9 +1504,9 @@ static int tilemap_directive(const char *rest, const char *path, int lineno, cha
                         "#tilemap NAME \"level.tmx\" [\"Layer\"]\n", path, lineno);
         return -1;
     }
-    char *name = strndup(n0, nlen);
-    char *file = strndup(f0, (size_t)(f1 - f0));
-    char *layer = l0 != NULL ? strndup(l0, (size_t)(l1 - l0)) : NULL;
+    char *name = compat_strndup(n0, nlen);
+    char *file = compat_strndup(f0, (size_t)(f1 - f0));
+    char *layer = l0 != NULL ? compat_strndup(l0, (size_t)(l1 - l0)) : NULL;
     char *found = resolve_include(file, 0, path, dirs, ndirs);
     char *canon = NULL;
     char err[512];

@@ -753,7 +753,7 @@ int  main (int  argc, char **argv)
                     fprintf(stderr, "error: --rename needs old=new (at most 32)\n");
                     return 2;
                 }
-                g_rename_from[g_rename_count] = strndup(optarg, (size_t)(eq - optarg));
+                g_rename_from[g_rename_count] = compat_strndup(optarg, (size_t)(eq - optarg));
                 g_rename_to[g_rename_count++] = strdup(eq + 1);
                 break;
             }

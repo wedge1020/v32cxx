@@ -23,6 +23,9 @@
     the object (`src/sema.c`).
   - **Fix: a `static` local with `-g` and `-c`**: `static` came out before the `#line` marker of its declaration,
     which no C compiler takes (`src/codegen.c`).
+- **Fix: the Windows build did not link.** `src/prescan.c` and `src/main.c` called `strndup()`, which MinGW's C
+  library does not have; they use `compat_strndup()` now. Checked with a MinGW build under Wine: a program with two
+  `.tmx` layers gives the same C as on Linux.
 
 ## 20261223-dev
 
