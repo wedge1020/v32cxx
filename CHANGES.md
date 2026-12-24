@@ -1,6 +1,13 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261223-dev
+
+- **Fix: integer constants above 0x7FFFFFFF where `long` has 32 bits** (every Windows build, 32-bit systems, WebAssembly): `0xF0000000`
+  came out as `2147483647`, and so did binary and octal constants with the top bit set; `4294967296` and above, and `#if`
+  arithmetic on such values, went wrong the same way. The lexer and the `#if` evaluator use `long long` now
+  (`src/lexer.l`, `src/lexer.c`, `src/macro.c`, `src/prescan.c`). Output on 64-bit Linux and macOS is unchanged.
+
 ## 20261222-dev
 
 Four gaps found by building a C++ course (CSCS1320's Lantern game) on v32c++:

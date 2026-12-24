@@ -102,9 +102,9 @@ static char *take_lit_macro(void) {
  * value above INT_MAX (a 32-bit pattern with the top bit set: 0xFFFFFFFF,
  * 4000000000). A negative macro constant never is. Only lower.c's
  * right-shift handling reads it (AstNode.is_unsigned). */
-static int lit_unsigned_flag(const char *text, unsigned long v);
+static int lit_unsigned_flag(const char *text, unsigned long long v);
 #define lit_unsigned(text, v) (g_lit_negate ? 0 : lit_unsigned_flag((text), (v)))
-static int lit_unsigned_flag(const char *text, unsigned long v) {
+static int lit_unsigned_flag(const char *text, unsigned long long v) {
     return strpbrk(text, "uU") != NULL || v > 0x7FFFFFFFUL;
 }
 
@@ -597,8 +597,8 @@ ALNUM   [A-Za-z0-9_]
      * where it needs to" reasoning the float-suffix rule above relies
      * on for atof(). */
     g_last_ident_sym = NULL;
-    yylval.lit.ival = LIT_SIGN * (int)strtol(yytext, NULL, 16);
-    yylval.lit.uns = lit_unsigned(yytext, strtoul(yytext, NULL, 16));
+    yylval.lit.ival = LIT_SIGN * (int)strtoll(yytext, NULL, 16);
+    yylval.lit.uns = lit_unsigned(yytext, strtoull(yytext, NULL, 16));
     yylval.lit.macro = take_lit_macro();
     return INT_LITERAL;
 }
@@ -617,8 +617,8 @@ ALNUM   [A-Za-z0-9_]
      * handing the rest to strtol(), which then stops at the suffix the
      * same way the hex/decimal rules do. */
     g_last_ident_sym = NULL;
-    yylval.lit.ival = LIT_SIGN * (int)strtol(yytext + 2, NULL, 2);
-    yylval.lit.uns = lit_unsigned(yytext, strtoul(yytext + 2, NULL, 2));
+    yylval.lit.ival = LIT_SIGN * (int)strtoll(yytext + 2, NULL, 2);
+    yylval.lit.uns = lit_unsigned(yytext, strtoull(yytext + 2, NULL, 2));
     yylval.lit.macro = take_lit_macro();
     return INT_LITERAL;
 }
@@ -645,8 +645,8 @@ ALNUM   [A-Za-z0-9_]
      * digits -- no separate prefix-skipping needed, unlike binary
      * above. */
     g_last_ident_sym = NULL;
-    yylval.lit.ival = LIT_SIGN * (int)strtol(yytext, NULL, 8);
-    yylval.lit.uns = lit_unsigned(yytext, strtoul(yytext, NULL, 8));
+    yylval.lit.ival = LIT_SIGN * (int)strtoll(yytext, NULL, 8);
+    yylval.lit.uns = lit_unsigned(yytext, strtoull(yytext, NULL, 8));
     yylval.lit.macro = take_lit_macro();
     return INT_LITERAL;
 }
@@ -663,9 +663,9 @@ ALNUM   [A-Za-z0-9_]
      * avoids rejecting otherwise-valid code over a distinction that
      * has no effect either way. */
     g_last_ident_sym = NULL;
-    yylval.lit.ival = LIT_SIGN * (int)strtoul(yytext, NULL, 10); /* strtoul, not
+    yylval.lit.ival = LIT_SIGN * (int)strtoull(yytext, NULL, 10); /* strtoull, not
         atoi: 4000000000u must wrap to its 32-bit pattern, not saturate */
-    yylval.lit.uns = lit_unsigned(yytext, strtoul(yytext, NULL, 10));
+    yylval.lit.uns = lit_unsigned(yytext, strtoull(yytext, NULL, 10));
     yylval.lit.macro = take_lit_macro();
     return INT_LITERAL;
 }

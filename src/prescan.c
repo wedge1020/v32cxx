@@ -1569,7 +1569,7 @@ static int expand_file_mode_impl(const char *path, FILE *out,
             cond_push(&conds, value, lineno);
         }
         else if (strcmp(word, "if") == 0) {
-            long value = 0;
+            long long value = 0;
             if (cond_active(&conds) && macro_eval_condition(rest, path, lineno, &value) != 0)
                 rc = -1;
             cond_push(&conds, value != 0, lineno);
@@ -1588,7 +1588,7 @@ static int expand_file_mode_impl(const char *path, FILE *out,
                     c->active = c->parent_active && !c->taken;
                     c->taken = c->taken || c->active;
                 } else {                                              /* elif */
-                    long value = 0;
+                    long long value = 0;
                     if (c->parent_active && !c->taken &&
                         macro_eval_condition(rest, path, lineno, &value) != 0)
                         rc = -1;

@@ -82,7 +82,7 @@ int macro_expand_text(const char *text, int starts_in_comment, int may_need_more
 
 /* Evaluates a #if/#elif expression (the text after the directive word).
  * Sets *value and returns 0, or returns -1 with a message printed. */
-int macro_eval_condition(const char *expr, const char *file, int line, long *value);
+int macro_eval_condition(const char *expr, const char *file, int line, long long *value);
 
 /* 1 unless `name` was ever #undef'd or redefined differently -- i.e. the
  * passed-through #define block at the top of the generated C gives it

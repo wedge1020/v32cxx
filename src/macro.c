@@ -1129,25 +1129,25 @@ static void ev_fail(Eval *e, const char *msg) {
     e->error = 1;
 }
 
-static long ev_cond(Eval *e, int live);
+static long long ev_cond(Eval *e, int live);
 
-static long ev_primary(Eval *e, int live) {
+static long long ev_primary(Eval *e, int live) {
     ev_space(e);
     const char *s = e->s;
     char c = s[e->pos];
     if (c == '(') {
         e->pos++;
-        long v = ev_cond(e, live);
+        long long v = ev_cond(e, live);
         if (!ev_accept(e, ")")) ev_fail(e, "missing ')'");
         return v;
     }
     if (isdigit((unsigned char)c)) {
-        long v;
+        long long v;
         char *endp;
         if (c == '0' && (s[e->pos + 1] == 'b' || s[e->pos + 1] == 'B'))
-            v = strtol(s + e->pos + 2, &endp, 2);
+            v = strtoll(s + e->pos + 2, &endp, 2);
         else
-            v = strtol(s + e->pos, &endp, 0);
+            v = strtoll(s + e->pos, &endp, 0);
         e->pos = (size_t)(endp - s);
         while (strchr("uUlL", s[e->pos]) && s[e->pos]) e->pos++;
         if (s[e->pos] == '.' || macro_is_ident_char((unsigned char)s[e->pos]))
@@ -1155,7 +1155,7 @@ static long ev_primary(Eval *e, int live) {
         return v;
     }
     if (c == '\'') {
-        long v = 0;
+        long long v = 0;
         size_t i = e->pos + 1;
         if (s[i] == '\\') {
             char x = s[i + 1];
@@ -1180,7 +1180,7 @@ static long ev_primary(Eval *e, int live) {
     return 0;
 }
 
-static long ev_unary(Eval *e, int live) {
+static long long ev_unary(Eval *e, int live) {
     if (ev_accept(e, "!")) return !ev_unary(e, live);
     if (ev_accept(e, "~")) return ~ev_unary(e, live);
     if (ev_accept(e, "-")) return -ev_unary(e, live);
@@ -1188,24 +1188,24 @@ static long ev_unary(Eval *e, int live) {
     return ev_primary(e, live);
 }
 
-static long ev_mul(Eval *e, int live) {
-    long v = ev_unary(e, live);
+static long long ev_mul(Eval *e, int live) {
+    long long v = ev_unary(e, live);
     for (;;) {
         if (ev_accept(e, "*")) v *= ev_unary(e, live);
         else if (ev_accept(e, "/")) {
-            long r = ev_unary(e, live);
+            long long r = ev_unary(e, live);
             if (r == 0) { if (live) ev_fail(e, "division by zero"); v = 0; }
             else v /= r;
         } else if (ev_accept(e, "%")) {
-            long r = ev_unary(e, live);
+            long long r = ev_unary(e, live);
             if (r == 0) { if (live) ev_fail(e, "division by zero"); v = 0; }
             else v %= r;
         } else return v;
     }
 }
 
-static long ev_add(Eval *e, int live) {
-    long v = ev_mul(e, live);
+static long long ev_add(Eval *e, int live) {
+    long long v = ev_mul(e, live);
     for (;;) {
         if (ev_accept(e, "+")) v += ev_mul(e, live);
         else if (ev_accept(e, "-")) v -= ev_mul(e, live);
@@ -1213,8 +1213,8 @@ static long ev_add(Eval *e, int live) {
     }
 }
 
-static long ev_shift(Eval *e, int live) {
-    long v = ev_add(e, live);
+static long long ev_shift(Eval *e, int live) {
+    long long v = ev_add(e, live);
     for (;;) {
         if (ev_accept(e, "<<")) v <<= ev_add(e, live);
         else if (ev_accept(e, ">>")) v >>= ev_add(e, live);
@@ -1222,8 +1222,8 @@ static long ev_shift(Eval *e, int live) {
     }
 }
 
-static long ev_rel(Eval *e, int live) {
-    long v = ev_shift(e, live);
+static long long ev_rel(Eval *e, int live) {
+    long long v = ev_shift(e, live);
     for (;;) {
         if (ev_accept(e, "<=")) v = v <= ev_shift(e, live);
         else if (ev_accept(e, ">=")) v = v >= ev_shift(e, live);
@@ -1233,8 +1233,8 @@ static long ev_rel(Eval *e, int live) {
     }
 }
 
-static long ev_eq(Eval *e, int live) {
-    long v = ev_rel(e, live);
+static long long ev_eq(Eval *e, int live) {
+    long long v = ev_rel(e, live);
     for (;;) {
         if (ev_accept(e, "==")) v = v == ev_rel(e, live);
         else if (ev_accept(e, "!=")) v = v != ev_rel(e, live);
@@ -1242,48 +1242,48 @@ static long ev_eq(Eval *e, int live) {
     }
 }
 
-static long ev_band(Eval *e, int live) {
-    long v = ev_eq(e, live);
+static long long ev_band(Eval *e, int live) {
+    long long v = ev_eq(e, live);
     while (ev_accept(e, "&")) v &= ev_eq(e, live);
     return v;
 }
 
-static long ev_bxor(Eval *e, int live) {
-    long v = ev_band(e, live);
+static long long ev_bxor(Eval *e, int live) {
+    long long v = ev_band(e, live);
     while (ev_accept(e, "^")) v ^= ev_band(e, live);
     return v;
 }
 
-static long ev_bor(Eval *e, int live) {
-    long v = ev_bxor(e, live);
+static long long ev_bor(Eval *e, int live) {
+    long long v = ev_bxor(e, live);
     while (ev_accept(e, "|")) v |= ev_bxor(e, live);
     return v;
 }
 
-static long ev_land(Eval *e, int live) {
-    long v = ev_bor(e, live);
+static long long ev_land(Eval *e, int live) {
+    long long v = ev_bor(e, live);
     while (ev_accept(e, "&&")) {
-        long r = ev_bor(e, live && v);
+        long long r = ev_bor(e, live && v);
         v = v && r;
     }
     return v;
 }
 
-static long ev_lor(Eval *e, int live) {
-    long v = ev_land(e, live);
+static long long ev_lor(Eval *e, int live) {
+    long long v = ev_land(e, live);
     while (ev_accept(e, "||")) {
-        long r = ev_land(e, live && !v);
+        long long r = ev_land(e, live && !v);
         v = v || r;
     }
     return v;
 }
 
-static long ev_cond(Eval *e, int live) {
-    long c = ev_lor(e, live);
+static long long ev_cond(Eval *e, int live) {
+    long long c = ev_lor(e, live);
     if (ev_accept(e, "?")) {
-        long a = ev_cond(e, live && c);
+        long long a = ev_cond(e, live && c);
         if (!ev_accept(e, ":")) ev_fail(e, "expected ':'");
-        long b = ev_cond(e, live && !c);
+        long long b = ev_cond(e, live && !c);
         return c ? a : b;
     }
     return c;
@@ -1351,7 +1351,7 @@ static char *resolve_defined(const char *expr, const char *file, int line, int *
     return b.s;
 }
 
-int macro_eval_condition(const char *expr, const char *file, int line, long *value) {
+int macro_eval_condition(const char *expr, const char *file, int line, long long *value) {
     int err = 0;
     char *stripped = strip_comments(expr);
     if (stripped[0] == '\0') {
@@ -1369,7 +1369,7 @@ int macro_eval_condition(const char *expr, const char *file, int line, long *val
     }
     free(resolved);
     Eval e = { expanded, 0, file, line, 0 };
-    long v = ev_cond(&e, 1);
+    long long v = ev_cond(&e, 1);
     ev_space(&e);
     if (!e.error && e.s[e.pos] != '\0') ev_fail(&e, "unexpected token");
     free(expanded);
