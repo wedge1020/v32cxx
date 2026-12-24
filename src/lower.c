@@ -3430,7 +3430,9 @@ static int hierarchy_has_dtor(const AstNode *c) {
         if (layout == NULL) return 0;
         for (int i = 0; i < layout->methods.count; i++) {
             const AstNode *m = layout->methods.items[i];
-            if (m->str1 != NULL && m->str1[0] == '~' && m->kind == AST_FUNC_DEF) return 1;
+            if (m->str1 != NULL && m->str1[0] == '~' &&
+                (m->kind == AST_FUNC_DEF || (m->kind == AST_FUNC_DECL && !g_c_mode &&
+                                             (g_v32cc_ops || g_target == TARGET_STANDARD)))) return 1;
         }
         c = layout->base_class_decl;
     }

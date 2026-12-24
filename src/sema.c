@@ -3001,8 +3001,8 @@ static int type_matches_param_core(const AstNode *param_type, const AstNode *arg
  */
 /* ---- copy construction of objects whose class declares a copy constructor ---------------------------------
  * `T c = a;`, passing `a` to a by-value `T` parameter and `return a;` from a function returning `T` copy the
- * object: in C++ through the copy constructor, here too when the class declares one with a body (a class
- * without one is copied word by word, as before). Only an lvalue is copied (`a`, `s.m`, `v[i]`, `*p`):
+ * object: in C++ through the copy constructor, here too when the class declares one with a body, or one
+ * only declared when the files are linked as objects (a class without one is copied word by word, as before). Only an lvalue is copied (`a`, `s.m`, `v[i]`, `*p`):
  * a temporary (a call's result, `T(1)`) is built in place, as C++17 does. */
 static AstNode *user_copy_ctor(AstNode *cls) {
     if (cls == NULL) return NULL;
@@ -3012,7 +3012,9 @@ static AstNode *user_copy_ctor(AstNode *cls) {
     AstNode *found = NULL;
     for (int i = 0; i < count && found == NULL; i++) {
         AstNode *m = cands[i];
-        if (m->kind != AST_FUNC_DEF || m->list.count < 1 || min_required_args(m) > 1) continue;
+        /* only declared here: when the files are linked as objects its body is in another file */
+        int declared = m->kind == AST_FUNC_DECL && !g_c_mode && (g_v32cc_ops || g_target == TARGET_STANDARD);
+        if ((m->kind != AST_FUNC_DEF && !declared) || m->list.count < 1 || min_required_args(m) > 1) continue;
         const AstNode *pt = m->list.items[0]->type;
         while (pt != NULL && pt->kind == AST_CONST_TYPE) pt = pt->a;
         if (pt != NULL && pt->kind == AST_REFERENCE_TYPE && type_to_value_class(pt->a) == cls) found = m;
@@ -3921,6 +3923,11 @@ static int free_operator_candidates(const char *op_name, AstNode **args, int arg
 static void resolve_operator_use(AstNode *node, const char *op_name, AstNode *lhs_or_operand,
                                   AstNode *rhs_or_null, AstNode *current_class, LocalVarType *locals) {
     if (op_name == NULL) return;
+    /* `*this` is the built-in dereference of the `this` pointer, never the
+     * class's own unary operator* (an iterator's `return *this;` in its
+     * operator++ called its operator* until 20261224). */
+    if (node->kind == AST_UNOP && node->str1 != NULL && strcmp(node->str1, "deref") == 0 &&
+        lhs_or_operand != NULL && lhs_or_operand->kind == AST_THIS) return;
 
     AstNode *obj_class = resolve_expr_class(lhs_or_operand, current_class, locals);
     /* `*this == o`, `*this << x` inside a member: infer_expr_type gives `this` its class (not a

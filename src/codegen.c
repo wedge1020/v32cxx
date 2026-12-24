@@ -2220,6 +2220,12 @@ static void silence_unused_params(const AstNode *func, int only_this) {
     }
 }
 
+/* a private method of a separately transpiled file (see g_separate_unit) is
+ * `static`: set before emit_function_definition, which writes the word after
+ * the -g line marker (it came before the marker until 20261224, which no C
+ * compiler takes) */
+static int g_pending_static = 0;
+
 static void emit_function_definition(FILE *out, const AstNode *func) {
     FuncSemaInfo *info = (FuncSemaInfo *)func->sema_info;
     const char *name = (info != NULL) ? info->mangled_name : func->str1;
@@ -2272,6 +2278,10 @@ static void emit_function_definition(FILE *out, const AstNode *func) {
     if (g_target == TARGET_VIRCON32 && !g_c_mode) silence_unused_params(func, !g_silence_unused);
     else if (g_silence_unused && g_target == TARGET_VIRCON32) silence_unused_params(func, 0);
     line_marker(out, func->line, g_debug_cur_file);
+    if (g_pending_static) {
+        fprintf(out, "static ");
+        g_pending_static = 0;
+    }
     emit_function_header(out, func, name);
     fprintf(out, "\n");
     print_stmt(out, func->a, 0, force_void_main); /* func->a is the body, an AST_BLOCK */
@@ -2466,7 +2476,7 @@ static void emit_function_definitions_classes(FILE *out, const AstList *decls) {
                         if (method_is_private(m)) {      /* see g_separate_unit */
                             FuncSemaInfo *pi = (FuncSemaInfo *)m->sema_info;
                             if (!private_method_needed(pi != NULL ? pi->mangled_name : m->str1)) continue;
-                            fprintf(out, "static ");
+                            g_pending_static = 1;   /* written after the -g line marker */
                         }
                         emit_function_definition(out, m);
                         fprintf(out, "\n");
@@ -2562,7 +2572,9 @@ static const AstNode *class_dtor_with_body(const AstNode *class_decl) {
     for (int i = 0; i < layout->methods.count; i++) {
         AstNode *m = layout->methods.items[i];
         if (m->str1 == NULL || m->str1[0] != '~') continue;
-        if (m->kind != AST_FUNC_DEF) continue;
+        /* only declared here: when files are linked as objects its body is
+         * in another file, and must still be called */
+        if (m->kind != AST_FUNC_DEF && !(m->kind == AST_FUNC_DECL && links_objects())) continue;
         return m;
     }
     return NULL;
@@ -3796,7 +3808,8 @@ static void emit_delete_runtime(FILE *out, const AstNode *class_decl) {
     for (int i = 0; i < layout->methods.count; i++) {
         AstNode *m = layout->methods.items[i];
         if (m->str1 == NULL || m->str1[0] != '~') continue; /* not a destructor */
-        if (m->kind != AST_FUNC_DEF) continue; /* no body -- nothing to call */
+        if (m->kind != AST_FUNC_DEF && !(m->kind == AST_FUNC_DECL && links_objects()))
+            continue; /* no body, and none in another file -- nothing to call */
         dtor = m;
         break; /* at most one can ever exist -- no ambiguity to resolve */
     }
@@ -4100,6 +4113,14 @@ static char *render_helpers(const AstNode *program, int *any_helper) {
             /* a separately transpiled file: each file has its own copy (see g_separate_unit) */
             const char *paren = memchr(ctext, '(', clen), *ls = paren;
             while (ls != NULL && ls > ctext && ls[-1] != '\n') ls--;
+            /* with -g a `#line` marker can stand before the definition: the
+             * `static` goes on the definition's own line, after the markers
+             * (it was written in front of the marker until 20261224) */
+            while (ls != NULL && ls < ctext + clen && *ls == '#') {
+                const char *nl = memchr(ls, '\n', (size_t)(ctext + clen - ls));
+                if (nl == NULL) break;
+                ls = nl + 1;
+            }
             if (ls != NULL) {
                 size_t pre = (size_t)(ls - ctext);
                 memcpy(result + r, ctext, pre);

@@ -3335,8 +3335,9 @@ stmt:
              * call.
              *
              * Differences from C++: the range expression is evaluated
-             * once per begin() and once per end(), and end() is asked for
-             * again on every pass rather than once up front. */
+             * once for begin() and once for end() (C++ evaluates it once);
+             * end() is asked for once, up front, as in C++ (since
+             * 20261224: it was asked for on every pass). */
             symtab_pop_scope(g_symtab);
             static int range_counter = 0;
             char it_name[64];
@@ -3359,17 +3360,33 @@ stmt:
             AstNode *it_decl = ast_new(AST_VAR_DECL, line);
             it_decl->str1 = strdup(it_name);
             it_decl->type = ast_wrap_pointer(elem, line);
-            if ($3 != 1 && elem->kind == AST_IDENT && strcmp(elem->str1, "auto") == 0) {
-                /* `for (auto &e : enemies)`: the iterator is whatever
-                 * begin() returns, and sema deduces both from there. */
+            {
+                /* The iterator is whatever begin() returns, and sema deduces
+                 * it from there: `T *` for std::vector, std::array and a
+                 * class whose begin() returns a pointer, or a class of its
+                 * own (`for (int id : train)` over a List whose begin()
+                 * returns a CarIter, with operator!=, ++ and *). Until
+                 * 20261224 only `auto` elements got this, and any other
+                 * element type assumed a `T *` iterator. */
                 it_decl->type = ast_ident("auto", line);
             }
             it_decl->a = begin_call;
 
+            /* end() once, up front, into a variable of its own (as C++ does):
+             * the loop's test compares the iterator with that variable, so
+             * an operator!= taking a reference gets an lvalue to point at
+             * (`&IntList__end__void(o)` is not C). */
+            char end_name[64];
+            snprintf(end_name, sizeof end_name, "__v32_end%d", range_counter - 1);
+            AstNode *end_decl = ast_new(AST_VAR_DECL, line);
+            end_decl->str1 = strdup(end_name);
+            end_decl->type = ast_ident("auto", line);
+            end_decl->a = end_call;
+
             AstNode *cond = ast_new(AST_BINOP, line);
             cond->str1 = strdup("!=");
             cond->a = ast_ident(it_name, line);
-            cond->b = end_call;
+            cond->b = ast_ident(end_name, line);
 
             AstNode *step = ast_new(AST_UNOP, line);
             step->str1 = strdup("pre++");
@@ -3388,8 +3405,12 @@ stmt:
             ast_list_append(&body->list, var);
             ast_list_append(&body->list, $8);
 
-            $$ = ast_new(AST_FOR, line);
-            $$->a = it_decl; $$->b = cond; $$->c = step; $$->d = body;
+            AstNode *loop = ast_new(AST_FOR, line);
+            loop->a = it_decl; loop->b = cond; loop->c = step; loop->d = body;
+            $$ = ast_new(AST_BLOCK, line);
+            $$->list = ast_list_new();
+            ast_list_append(&$$->list, end_decl);
+            ast_list_append(&$$->list, loop);
         }
     | for_open for_init ';' comma_expr_opt ';' comma_expr_opt ')' stmt
         {

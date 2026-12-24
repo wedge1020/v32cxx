@@ -1545,21 +1545,21 @@ static const yytype_int16 yyrline[] =
     3062,  3061,  3083,  3090,  3101,  3121,  3149,  3180,  3182,  3190,
     3192,  3196,  3197,  3199,  3204,  3206,  3231,  3242,  3243,  3249,
     3249,  3259,  3260,  3264,  3265,  3266,  3274,  3275,  3280,  3285,
-    3290,  3302,  3320,  3394,  3416,  3430,  3438,  3440,  3442,  3444,
-    3474,  3481,  3494,  3503,  3511,  3519,  3520,  3542,  3547,  3547,
-    3553,  3554,  3559,  3563,  3574,  3578,  3579,  3585,  3601,  3602,
-    3612,  3613,  3629,  3630,  3637,  3643,  3661,  3674,  3681,  3690,
-    3691,  3692,  3693,  3694,  3719,  3720,  3721,  3722,  3723,  3724,
-    3725,  3734,  3751,  3752,  3758,  3766,  3774,  3795,  3802,  3809,
-    3815,  3821,  3830,  3831,  3833,  3835,  3837,  3839,  3841,  3843,
-    3845,  3847,  3849,  3851,  3862,  3868,  3870,  3877,  3892,  3901,
-    3912,  3923,  3931,  3938,  3940,  3951,  3958,  3982,  4030,  4036,
-    4049,  4088,  4089,  4090,  4091,  4095,  4096,  4097,  4098,  4099,
-    4100,  4101,  4102,  4103,  4104,  4105,  4106,  4107,  4108,  4109,
-    4121,  4122,  4123,  4124,  4125,  4127,  4129,  4131,  4133,  4135,
-    4137,  4139,  4141,  4143,  4145,  4147,  4175,  4176,  4180,  4181,
-    4182,  4183,  4194,  4195,  4206,  4213,  4239,  4240,  4244,  4245,
-    4249,  4258,  4269,  4275
+    3290,  3302,  3320,  3415,  3437,  3451,  3459,  3461,  3463,  3465,
+    3495,  3502,  3515,  3524,  3532,  3540,  3541,  3563,  3568,  3568,
+    3574,  3575,  3580,  3584,  3595,  3599,  3600,  3606,  3622,  3623,
+    3633,  3634,  3650,  3651,  3658,  3664,  3682,  3695,  3702,  3711,
+    3712,  3713,  3714,  3715,  3740,  3741,  3742,  3743,  3744,  3745,
+    3746,  3755,  3772,  3773,  3779,  3787,  3795,  3816,  3823,  3830,
+    3836,  3842,  3851,  3852,  3854,  3856,  3858,  3860,  3862,  3864,
+    3866,  3868,  3870,  3872,  3883,  3889,  3891,  3898,  3913,  3922,
+    3933,  3944,  3952,  3959,  3961,  3972,  3979,  4003,  4051,  4057,
+    4070,  4109,  4110,  4111,  4112,  4116,  4117,  4118,  4119,  4120,
+    4121,  4122,  4123,  4124,  4125,  4126,  4127,  4128,  4129,  4130,
+    4142,  4143,  4144,  4145,  4146,  4148,  4150,  4152,  4154,  4156,
+    4158,  4160,  4162,  4164,  4166,  4168,  4196,  4197,  4201,  4202,
+    4203,  4204,  4215,  4216,  4227,  4234,  4260,  4261,  4265,  4266,
+    4270,  4279,  4290,  4296
 };
 #endif
 
@@ -6758,8 +6758,9 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
              * call.
              *
              * Differences from C++: the range expression is evaluated
-             * once per begin() and once per end(), and end() is asked for
-             * again on every pass rather than once up front. */
+             * once for begin() and once for end() (C++ evaluates it once);
+             * end() is asked for once, up front, as in C++ (since
+             * 20261224: it was asked for on every pass). */
             symtab_pop_scope(g_symtab);
             static int range_counter = 0;
             char it_name[64];
@@ -6782,17 +6783,33 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             AstNode *it_decl = ast_new(AST_VAR_DECL, line);
             it_decl->str1 = strdup(it_name);
             it_decl->type = ast_wrap_pointer(elem, line);
-            if ((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yysemantics.yyval.ival) != 1 && elem->kind == AST_IDENT && strcmp(elem->str1, "auto") == 0) {
-                /* `for (auto &e : enemies)`: the iterator is whatever
-                 * begin() returns, and sema deduces both from there. */
+            {
+                /* The iterator is whatever begin() returns, and sema deduces
+                 * it from there: `T *` for std::vector, std::array and a
+                 * class whose begin() returns a pointer, or a class of its
+                 * own (`for (int id : train)` over a List whose begin()
+                 * returns a CarIter, with operator!=, ++ and *). Until
+                 * 20261224 only `auto` elements got this, and any other
+                 * element type assumed a `T *` iterator. */
                 it_decl->type = ast_ident("auto", line);
             }
             it_decl->a = begin_call;
 
+            /* end() once, up front, into a variable of its own (as C++ does):
+             * the loop's test compares the iterator with that variable, so
+             * an operator!= taking a reference gets an lvalue to point at
+             * (`&IntList__end__void(o)` is not C). */
+            char end_name[64];
+            snprintf(end_name, sizeof end_name, "__v32_end%d", range_counter - 1);
+            AstNode *end_decl = ast_new(AST_VAR_DECL, line);
+            end_decl->str1 = strdup(end_name);
+            end_decl->type = ast_ident("auto", line);
+            end_decl->a = end_call;
+
             AstNode *cond = ast_new(AST_BINOP, line);
             cond->str1 = strdup("!=");
             cond->a = ast_ident(it_name, line);
-            cond->b = end_call;
+            cond->b = ast_ident(end_name, line);
 
             AstNode *step = ast_new(AST_UNOP, line);
             step->str1 = strdup("pre++");
@@ -6811,14 +6828,18 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ast_list_append(&body->list, var);
             ast_list_append(&body->list, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node));
 
-            ((*yyvalp).node) = ast_new(AST_FOR, line);
-            ((*yyvalp).node)->a = it_decl; ((*yyvalp).node)->b = cond; ((*yyvalp).node)->c = step; ((*yyvalp).node)->d = body;
+            AstNode *loop = ast_new(AST_FOR, line);
+            loop->a = it_decl; loop->b = cond; loop->c = step; loop->d = body;
+            ((*yyvalp).node) = ast_new(AST_BLOCK, line);
+            ((*yyvalp).node)->list = ast_list_new();
+            ast_list_append(&((*yyvalp).node)->list, end_decl);
+            ast_list_append(&((*yyvalp).node)->list, loop);
         }
-#line 6818 "src/parser.c"
+#line 6839 "src/parser.c"
     break;
 
   case 263: /* stmt: for_open for_init ';' comma_expr_opt ';' comma_expr_opt ')' stmt  */
-#line 3395 "src/parser.y"
+#line 3416 "src/parser.y"
         {
             /* Own scope so a loop-local `int i` in for_init doesn't leak
              * into the enclosing block/function (and so a second, later
@@ -6840,11 +6861,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
                 ((*yyvalp).node) = wrapper;
             }
         }
-#line 6844 "src/parser.c"
+#line 6865 "src/parser.c"
     break;
 
   case 264: /* stmt: STATIC var_decl ';'  */
-#line 3417 "src/parser.y"
+#line 3438 "src/parser.y"
         {
             /* A static LOCAL: one object for the whole program, visible
              * only in this block. Marked here and moved to file scope
@@ -6858,11 +6879,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
                 ((*yyvalp).node)->is_static_local = 1;
             }
         }
-#line 6862 "src/parser.c"
+#line 6883 "src/parser.c"
     break;
 
   case 265: /* stmt: RETURN comma_expr_opt ';'  */
-#line 3431 "src/parser.y"
+#line 3452 "src/parser.y"
         {
             /* comma_expr_opt, not expr_opt: `return a += 1, a + b;` is
              * the comma operator, which lower.c's phase 10 turns into
@@ -6870,29 +6891,29 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node) = ast_new(AST_RETURN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 6874 "src/parser.c"
+#line 6895 "src/parser.c"
     break;
 
   case 266: /* stmt: BREAK ';'  */
-#line 3439 "src/parser.y"
+#line 3460 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_BREAK, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); }
-#line 6880 "src/parser.c"
+#line 6901 "src/parser.c"
     break;
 
   case 267: /* stmt: CONTINUE ';'  */
-#line 3441 "src/parser.y"
+#line 3462 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_CONTINUE, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); }
-#line 6886 "src/parser.c"
+#line 6907 "src/parser.c"
     break;
 
   case 268: /* stmt: GOTO IDENTIFIER ';'  */
-#line 3443 "src/parser.y"
+#line 3464 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_GOTO, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.str)); }
-#line 6892 "src/parser.c"
+#line 6913 "src/parser.c"
     break;
 
   case 269: /* stmt: IDENTIFIER ':' stmt  */
-#line 3445 "src/parser.y"
+#line 3466 "src/parser.y"
         {
             /* Labeled statement -- `label: stmt`. The one genuinely
              * higher-risk grammar addition of this round, worth being
@@ -6922,22 +6943,22 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 6926 "src/parser.c"
+#line 6947 "src/parser.c"
     break;
 
   case 270: /* stmt: ASM '{' asm_string_list '}'  */
-#line 3475 "src/parser.y"
+#line 3496 "src/parser.y"
         {
             /* Vircon32 C's own native form -- pure pass-through. */
             ((*yyvalp).node) = ast_new(AST_ASM, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list);
             ((*yyvalp).node)->ival = 0;  /* written in brace form */
         }
-#line 6937 "src/parser.c"
+#line 6958 "src/parser.c"
     break;
 
   case 271: /* stmt: ASM '(' asm_string_list ')' ';'  */
-#line 3482 "src/parser.y"
+#line 3503 "src/parser.y"
         {
             /* GCC/Clang basic asm. No operands allowed (basic asm has
              * none); codegen re-emits this as Vircon32 brace form when
@@ -6950,11 +6971,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list);
             ((*yyvalp).node)->ival = 1;  /* written in GCC parenthesized form */
         }
-#line 6954 "src/parser.c"
+#line 6975 "src/parser.c"
     break;
 
   case 272: /* stmt: VOLATILE ASM '(' asm_string_list ')' ';'  */
-#line 3495 "src/parser.y"
+#line 3516 "src/parser.y"
         {
             /* `asm volatile("...")` -- the qualifier only governs
              * optimization/reordering, which this transpiler performs
@@ -6963,11 +6984,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list);
             ((*yyvalp).node)->ival = 1;
         }
-#line 6967 "src/parser.c"
+#line 6988 "src/parser.c"
     break;
 
   case 273: /* stmt: ASM VOLATILE '(' asm_string_list ')' ';'  */
-#line 3504 "src/parser.y"
+#line 3525 "src/parser.y"
         {
             /* __volatile__ spelled after the keyword (GCC documents
              * both orders historically; harmless to accept). */
@@ -6975,11 +6996,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list);
             ((*yyvalp).node)->ival = 1;
         }
-#line 6979 "src/parser.c"
+#line 7000 "src/parser.c"
     break;
 
   case 274: /* stmt: ASM '(' asm_string_list ':'  */
-#line 3512 "src/parser.y"
+#line 3533 "src/parser.y"
         {
             yyerror("extended asm with operand constraints is not "
                     "supported: Vircon32 C uses '{param}' interpolation "
@@ -6987,17 +7008,17 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
                     "directly in the instruction text");
             YYERROR;
         }
-#line 6991 "src/parser.c"
+#line 7012 "src/parser.c"
     break;
 
   case 275: /* stmt: var_decl ';'  */
-#line 3519 "src/parser.y"
+#line 3540 "src/parser.y"
                         { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node); }
-#line 6997 "src/parser.c"
+#line 7018 "src/parser.c"
     break;
 
   case 276: /* stmt: EXTERN var_decl ';'  */
-#line 3521 "src/parser.y"
+#line 3542 "src/parser.y"
         {
             /* `extern int seed;` inside a function names a file-scope
              * variable; it declares nothing here. (The lexer only returns
@@ -7019,163 +7040,163 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
                 ((*yyvalp).node)->is_extern = 1;
             }
         }
-#line 7023 "src/parser.c"
+#line 7044 "src/parser.c"
     break;
 
   case 277: /* stmt: EXTERN func_header ';'  */
-#line 3543 "src/parser.y"
+#line 3564 "src/parser.y"
         {
             symtab_pop_scope(g_symtab);
             ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7032 "src/parser.c"
+#line 7053 "src/parser.c"
     break;
 
   case 278: /* $@15: %empty  */
-#line 3547 "src/parser.y"
+#line 3568 "src/parser.y"
                                            { symtab_push_scope(g_symtab, NULL, 0); }
-#line 7038 "src/parser.c"
+#line 7059 "src/parser.c"
     break;
 
   case 279: /* stmt: type_spec pointer_opt IDENTIFIER '(' $@15 opt_param_list ')' ';'  */
-#line 3548 "src/parser.y"
+#line 3569 "src/parser.y"
         {
             /* a function declared inside a function: just a prototype */
             symtab_pop_scope(g_symtab);
             ((*yyvalp).node) = make_func_header(apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-7)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-6)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-7)].yystate.yyloc).first_line), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yysemantics.yyval.str), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list), 0, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line);
         }
-#line 7048 "src/parser.c"
+#line 7069 "src/parser.c"
     break;
 
   case 280: /* stmt: typedef_decl ';'  */
-#line 3553 "src/parser.y"
+#line 3574 "src/parser.y"
                         { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node); }
-#line 7054 "src/parser.c"
+#line 7075 "src/parser.c"
     break;
 
   case 281: /* stmt: comma_expr ';'  */
-#line 3555 "src/parser.y"
+#line 3576 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_EXPR_STMT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7063 "src/parser.c"
+#line 7084 "src/parser.c"
     break;
 
   case 282: /* stmt: ';'  */
-#line 3560 "src/parser.y"
+#line 3581 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_EXPR_STMT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line);
         }
-#line 7071 "src/parser.c"
+#line 7092 "src/parser.c"
     break;
 
   case 283: /* stmt: using_decl  */
-#line 3564 "src/parser.y"
+#line 3585 "src/parser.y"
         {
             /* block scope: the directive lasts until the block's end (the
              * symbol table pops it with the block's scope) */
             ((*yyvalp).node) = ast_new(AST_EXPR_STMT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line);
         }
-#line 7081 "src/parser.c"
+#line 7102 "src/parser.c"
     break;
 
   case 284: /* for_open: FOR '('  */
-#line 3574 "src/parser.y"
+#line 3595 "src/parser.y"
             { symtab_push_scope(g_symtab, NULL, 0); }
-#line 7087 "src/parser.c"
+#line 7108 "src/parser.c"
     break;
 
   case 285: /* for_init: %empty  */
-#line 3578 "src/parser.y"
+#line 3599 "src/parser.y"
                    { ((*yyvalp).node) = NULL; }
-#line 7093 "src/parser.c"
+#line 7114 "src/parser.c"
     break;
 
   case 286: /* for_init: var_decl  */
-#line 3579 "src/parser.y"
+#line 3600 "src/parser.y"
                     {
             /* A multi-declarator group (`int i = 0, j = 5`) is passed up
              * as-is: the FOR rule above wraps the loop in a block that
              * holds the declarations. */
             ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7104 "src/parser.c"
+#line 7125 "src/parser.c"
     break;
 
   case 287: /* for_init: comma_expr  */
-#line 3586 "src/parser.y"
+#line 3607 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_EXPR_STMT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7113 "src/parser.c"
+#line 7134 "src/parser.c"
     break;
 
   case 288: /* comma_expr: expr  */
-#line 3601 "src/parser.y"
+#line 3622 "src/parser.y"
                                { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7119 "src/parser.c"
+#line 7140 "src/parser.c"
     break;
 
   case 289: /* comma_expr: comma_expr ',' expr  */
-#line 3603 "src/parser.y"
+#line 3624 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ((*yyvalp).node)->str1 = strdup(",");
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7130 "src/parser.c"
+#line 7151 "src/parser.c"
     break;
 
   case 290: /* comma_expr_opt: %empty  */
-#line 3612 "src/parser.y"
+#line 3633 "src/parser.y"
                        { ((*yyvalp).node) = NULL; }
-#line 7136 "src/parser.c"
+#line 7157 "src/parser.c"
     break;
 
   case 291: /* comma_expr_opt: comma_expr  */
-#line 3613 "src/parser.y"
+#line 3634 "src/parser.y"
                        { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7142 "src/parser.c"
+#line 7163 "src/parser.c"
     break;
 
   case 292: /* switch_body: %empty  */
-#line 3629 "src/parser.y"
+#line 3650 "src/parser.y"
                                      { ((*yyvalp).list) = ast_list_new(); }
-#line 7148 "src/parser.c"
+#line 7169 "src/parser.c"
     break;
 
   case 293: /* switch_body: switch_body CASE expr ':'  */
-#line 3631 "src/parser.y"
+#line 3652 "src/parser.y"
         {
             ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.list);
             AstNode *c = ast_new(AST_CASE, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line);
             c->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
             ast_list_append(&((*yyvalp).list), c);
         }
-#line 7159 "src/parser.c"
+#line 7180 "src/parser.c"
     break;
 
   case 294: /* switch_body: switch_body DEFAULT ':'  */
-#line 3638 "src/parser.y"
+#line 3659 "src/parser.y"
         {
             ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list);
             AstNode *d = ast_new(AST_DEFAULT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ast_list_append(&((*yyvalp).list), d);
         }
-#line 7169 "src/parser.c"
+#line 7190 "src/parser.c"
     break;
 
   case 295: /* switch_body: switch_body stmt  */
-#line 3644 "src/parser.y"
+#line 3665 "src/parser.y"
         { ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 7175 "src/parser.c"
+#line 7196 "src/parser.c"
     break;
 
   case 296: /* primary_expr: IDENTIFIER  */
-#line 3662 "src/parser.y"
+#line 3683 "src/parser.y"
         {
             if (parse_take_rooted((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line)) {
                 /* `::x`, `::f`: the file-scope name, whatever a namespace or a local declares of that name. A
@@ -7188,22 +7209,22 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
                 ((*yyvalp).node) = ast_ident((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line);
             }
         }
-#line 7192 "src/parser.c"
+#line 7213 "src/parser.c"
     break;
 
   case 297: /* primary_expr: '(' type_spec pointer_opt ')' braced_init  */
-#line 3675 "src/parser.y"
+#line 3696 "src/parser.y"
         {
             /* `(struct P){1, 2}`, `(int){3}`: a C99 compound literal */
             ((*yyvalp).node) = ast_new(AST_COMPOUND_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7203 "src/parser.c"
+#line 7224 "src/parser.c"
     break;
 
   case 298: /* primary_expr: '(' type_spec pointer_opt array_bracket_list ')' braced_init  */
-#line 3682 "src/parser.y"
+#line 3703 "src/parser.y"
         {
             /* `(char *[]){"a", 0}`, `(int[3]){1}`: an array compound
              * literal; `[]` takes its length from the list */
@@ -7212,35 +7233,35 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->type = ast_wrap_array_dims(apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7216 "src/parser.c"
+#line 7237 "src/parser.c"
     break;
 
   case 299: /* primary_expr: INT_LITERAL  */
-#line 3690 "src/parser.y"
+#line 3711 "src/parser.y"
                           { ((*yyvalp).node) = ast_new(AST_INT_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).node)->ival = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).ival; ((*yyvalp).node)->macro_name = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).macro; ((*yyvalp).node)->is_unsigned = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).uns; }
-#line 7222 "src/parser.c"
+#line 7243 "src/parser.c"
     break;
 
   case 300: /* primary_expr: FLOAT_LITERAL  */
-#line 3691 "src/parser.y"
+#line 3712 "src/parser.y"
                            { ((*yyvalp).node) = ast_new(AST_FLOAT_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).node)->fval = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).fval; ((*yyvalp).node)->macro_name = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).macro; }
-#line 7228 "src/parser.c"
+#line 7249 "src/parser.c"
     break;
 
   case 301: /* primary_expr: string_seq  */
-#line 3692 "src/parser.y"
+#line 3713 "src/parser.y"
                             { ((*yyvalp).node) = ast_new(AST_STRING_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str); }
-#line 7234 "src/parser.c"
+#line 7255 "src/parser.c"
     break;
 
   case 302: /* primary_expr: CHAR_LITERAL  */
-#line 3693 "src/parser.y"
+#line 3714 "src/parser.y"
                               { ((*yyvalp).node) = ast_new(AST_CHAR_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).node)->ival = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).ival; ((*yyvalp).node)->macro_name = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.lit).macro; }
-#line 7240 "src/parser.c"
+#line 7261 "src/parser.c"
     break;
 
   case 303: /* primary_expr: VA_ARG '(' expr ',' type_spec pointer_opt ')'  */
-#line 3695 "src/parser.y"
+#line 3716 "src/parser.y"
         {
             /* va_arg(ap, T): the next extra argument. A va_list is a
              * pointer into an array of words, one per argument (see the
@@ -7265,47 +7286,47 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup("deref");
             ((*yyvalp).node)->a = cast;
         }
-#line 7269 "src/parser.c"
+#line 7290 "src/parser.c"
     break;
 
   case 304: /* primary_expr: TRUE_KW  */
-#line 3719 "src/parser.y"
+#line 3740 "src/parser.y"
                                { ((*yyvalp).node) = ast_new(AST_BOOL_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).node)->ival = 1; }
-#line 7275 "src/parser.c"
+#line 7296 "src/parser.c"
     break;
 
   case 305: /* primary_expr: FALSE_KW  */
-#line 3720 "src/parser.y"
+#line 3741 "src/parser.y"
                                 { ((*yyvalp).node) = ast_new(AST_BOOL_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).node)->ival = 0; }
-#line 7281 "src/parser.c"
+#line 7302 "src/parser.c"
     break;
 
   case 306: /* primary_expr: NULLPTR_KW  */
-#line 3721 "src/parser.y"
+#line 3742 "src/parser.y"
                                  { ((*yyvalp).node) = ast_new(AST_NULL_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); }
-#line 7287 "src/parser.c"
+#line 7308 "src/parser.c"
     break;
 
   case 307: /* primary_expr: THIS  */
-#line 3722 "src/parser.y"
+#line 3743 "src/parser.y"
                                   { ((*yyvalp).node) = ast_new(AST_THIS, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); }
-#line 7293 "src/parser.c"
+#line 7314 "src/parser.c"
     break;
 
   case 308: /* primary_expr: qualified_id_expr  */
-#line 3723 "src/parser.y"
+#line 3744 "src/parser.y"
                                     { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7299 "src/parser.c"
+#line 7320 "src/parser.c"
     break;
 
   case 309: /* primary_expr: '(' comma_expr ')'  */
-#line 3724 "src/parser.y"
+#line 3745 "src/parser.y"
                                       { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node); }
-#line 7305 "src/parser.c"
+#line 7326 "src/parser.c"
     break;
 
   case 310: /* primary_expr: qualified_type '(' opt_arg_list ')'  */
-#line 3726 "src/parser.y"
+#line 3747 "src/parser.y"
         {
             /* `std::string("pong")`, `v::Channel(0)`: the same unnamed object / function-style cast
              * as `Enemy(1, 2, 3)` below, the class named through its namespace (classes keep their
@@ -7314,11 +7335,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node)->kind == AST_QUALIFIED_ID ? (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node)->list.items[(YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node)->list.count - 1]->str1 : (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node)->str1);
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list);
         }
-#line 7318 "src/parser.c"
+#line 7339 "src/parser.c"
     break;
 
   case 311: /* primary_expr: TYPE_NAME '(' opt_arg_list ')'  */
-#line 3735 "src/parser.y"
+#line 3756 "src/parser.y"
         {
             /* `Enemy(1, 2, 3)` as an EXPRESSION -- an unnamed object
              * (`v.push_back(Enemy(1, 2, 3));`, `return Vec(x, y);`) or,
@@ -7332,27 +7353,27 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list);
         }
-#line 7336 "src/parser.c"
+#line 7357 "src/parser.c"
     break;
 
   case 312: /* postfix_expr: primary_expr  */
-#line 3751 "src/parser.y"
+#line 3772 "src/parser.y"
                                             { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7342 "src/parser.c"
+#line 7363 "src/parser.c"
     break;
 
   case 313: /* postfix_expr: OPERATOR operator_symbol  */
-#line 3753 "src/parser.y"
+#line 3774 "src/parser.y"
         {
             /* `operator==( o )` inside a member: the method of that name,
              * called like any other (20261222) */
             ((*yyvalp).node) = ast_ident((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
         }
-#line 7352 "src/parser.c"
+#line 7373 "src/parser.c"
     break;
 
   case 314: /* postfix_expr: postfix_expr '.' OPERATOR operator_symbol  */
-#line 3759 "src/parser.y"
+#line 3780 "src/parser.y"
         {
             /* `a.operator+( b )` */
             ((*yyvalp).node) = ast_new(AST_MEMBER, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
@@ -7360,11 +7381,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str2 = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
         }
-#line 7364 "src/parser.c"
+#line 7385 "src/parser.c"
     break;
 
   case 315: /* postfix_expr: postfix_expr ARROW OPERATOR operator_symbol  */
-#line 3767 "src/parser.y"
+#line 3788 "src/parser.y"
         {
             /* `this->operator==( o )`, `p->operator[]( i )` */
             ((*yyvalp).node) = ast_new(AST_MEMBER, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
@@ -7372,11 +7393,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str2 = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
         }
-#line 7376 "src/parser.c"
+#line 7397 "src/parser.c"
     break;
 
   case 316: /* postfix_expr: postfix_expr '(' opt_arg_list ')'  */
-#line 3775 "src/parser.y"
+#line 3796 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_CALL, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
@@ -7397,129 +7418,129 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
                 }
             }
         }
-#line 7401 "src/parser.c"
+#line 7422 "src/parser.c"
     break;
 
   case 317: /* postfix_expr: postfix_expr '.' IDENTIFIER  */
-#line 3796 "src/parser.y"
+#line 3817 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_MEMBER, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line);
             ((*yyvalp).node)->str1 = strdup(".");
             ((*yyvalp).node)->str2 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node);
         }
-#line 7412 "src/parser.c"
+#line 7433 "src/parser.c"
     break;
 
   case 318: /* postfix_expr: postfix_expr ARROW IDENTIFIER  */
-#line 3803 "src/parser.y"
+#line 3824 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_MEMBER, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line);
             ((*yyvalp).node)->str1 = strdup("->");
             ((*yyvalp).node)->str2 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node);
         }
-#line 7423 "src/parser.c"
+#line 7444 "src/parser.c"
     break;
 
   case 319: /* postfix_expr: postfix_expr '[' expr ']'  */
-#line 3810 "src/parser.y"
+#line 3831 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_SUBSCRIPT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7433 "src/parser.c"
+#line 7454 "src/parser.c"
     break;
 
   case 320: /* postfix_expr: postfix_expr INC  */
-#line 3816 "src/parser.y"
+#line 3837 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ((*yyvalp).node)->str1 = strdup("post++");
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7443 "src/parser.c"
+#line 7464 "src/parser.c"
     break;
 
   case 321: /* postfix_expr: postfix_expr DEC  */
-#line 3822 "src/parser.y"
+#line 3843 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ((*yyvalp).node)->str1 = strdup("post--");
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7453 "src/parser.c"
+#line 7474 "src/parser.c"
     break;
 
   case 322: /* unary_expr: postfix_expr  */
-#line 3830 "src/parser.y"
+#line 3851 "src/parser.y"
                              { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7459 "src/parser.c"
+#line 7480 "src/parser.c"
     break;
 
   case 323: /* unary_expr: '!' unary_expr  */
-#line 3832 "src/parser.y"
+#line 3853 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("!"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7465 "src/parser.c"
+#line 7486 "src/parser.c"
     break;
 
   case 324: /* unary_expr: '~' unary_expr  */
-#line 3834 "src/parser.y"
+#line 3855 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("~"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7471 "src/parser.c"
+#line 7492 "src/parser.c"
     break;
 
   case 325: /* unary_expr: '-' unary_expr  */
-#line 3836 "src/parser.y"
+#line 3857 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("neg"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7477 "src/parser.c"
+#line 7498 "src/parser.c"
     break;
 
   case 326: /* unary_expr: '+' unary_expr  */
-#line 3838 "src/parser.y"
+#line 3859 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("+"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7483 "src/parser.c"
+#line 7504 "src/parser.c"
     break;
 
   case 327: /* unary_expr: '&' unary_expr  */
-#line 3840 "src/parser.y"
+#line 3861 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("addr"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7489 "src/parser.c"
+#line 7510 "src/parser.c"
     break;
 
   case 328: /* unary_expr: '*' unary_expr  */
-#line 3842 "src/parser.y"
+#line 3863 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("deref"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7495 "src/parser.c"
+#line 7516 "src/parser.c"
     break;
 
   case 329: /* unary_expr: INC unary_expr  */
-#line 3844 "src/parser.y"
+#line 3865 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("pre++"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7501 "src/parser.c"
+#line 7522 "src/parser.c"
     break;
 
   case 330: /* unary_expr: DEC unary_expr  */
-#line 3846 "src/parser.y"
+#line 3867 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_UNOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("pre--"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7507 "src/parser.c"
+#line 7528 "src/parser.c"
     break;
 
   case 331: /* unary_expr: NEW type_spec  */
-#line 3848 "src/parser.y"
+#line 3869 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->type = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7513 "src/parser.c"
+#line 7534 "src/parser.c"
     break;
 
   case 332: /* unary_expr: NEW type_spec '(' opt_arg_list ')'  */
-#line 3850 "src/parser.y"
+#line 3871 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yyloc).first_line); ((*yyvalp).node)->type = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list); }
-#line 7519 "src/parser.c"
+#line 7540 "src/parser.c"
     break;
 
   case 333: /* unary_expr: NEW type_spec braced_init  */
-#line 3852 "src/parser.y"
+#line 3873 "src/parser.y"
         {
             /* `new P{}`, `new P{1, 2}`, `new Counter{3}`, `new int{7}`: list-initialization of one object.
              * The items are the argument list of `new T(...)`; ival = 1 marks the braces (a class
@@ -7530,38 +7551,38 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)->list;
             ((*yyvalp).node)->ival = 1;
         }
-#line 7534 "src/parser.c"
+#line 7555 "src/parser.c"
     break;
 
   case 334: /* unary_expr: NEW type_spec new_stars  */
-#line 3863 "src/parser.y"
+#line 3884 "src/parser.y"
         {
             /* `new Node*`: one pointer, null */
             ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line);
         }
-#line 7544 "src/parser.c"
+#line 7565 "src/parser.c"
     break;
 
   case 335: /* unary_expr: NEW type_spec new_stars '(' opt_arg_list ')'  */
-#line 3869 "src/parser.y"
+#line 3890 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line); ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line); ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list); }
-#line 7550 "src/parser.c"
+#line 7571 "src/parser.c"
     break;
 
   case 336: /* unary_expr: NEW type_spec new_stars braced_init  */
-#line 3871 "src/parser.y"
+#line 3892 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yyloc).first_line);
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)->list;
             ((*yyvalp).node)->ival = 1;
         }
-#line 7561 "src/parser.c"
+#line 7582 "src/parser.c"
     break;
 
   case 337: /* unary_expr: NEW type_spec '[' expr ']'  */
-#line 3878 "src/parser.y"
+#line 3899 "src/parser.y"
         {
             /* new T[N] -- heap-allocated array. N is any runtime
              * expression (not restricted to a compile-time constant the
@@ -7576,11 +7597,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->type = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7580 "src/parser.c"
+#line 7601 "src/parser.c"
     break;
 
   case 338: /* unary_expr: NEW type_spec new_stars '[' expr ']'  */
-#line 3893 "src/parser.y"
+#line 3914 "src/parser.y"
         {
             /* new T*[N], new T**[N] -- an array of pointers: the element
              * type is the pointer type, so this is a plain array of
@@ -7589,11 +7610,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
         }
-#line 7593 "src/parser.c"
+#line 7614 "src/parser.c"
     break;
 
   case 339: /* unary_expr: NEW type_spec '[' expr ']' braced_init  */
-#line 3902 "src/parser.y"
+#line 3923 "src/parser.y"
         {
             /* new T[N]{a, b, ...} -- list-initialized array new: the braced
              * list (an AST_INIT_LIST, in `b`) builds the first elements,
@@ -7604,11 +7625,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7608 "src/parser.c"
+#line 7629 "src/parser.c"
     break;
 
   case 340: /* unary_expr: NEW type_spec new_stars '[' expr ']' braced_init  */
-#line 3913 "src/parser.y"
+#line 3934 "src/parser.y"
         {
             /* new T*[N]{a, b, ...} -- an array of pointers with a list: the
              * listed pointers first, the rest null. Same lowering as the
@@ -7619,11 +7640,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7623 "src/parser.c"
+#line 7644 "src/parser.c"
     break;
 
   case 341: /* unary_expr: NEW type_spec '[' expr ']' '(' ')'  */
-#line 3924 "src/parser.y"
+#line 3945 "src/parser.y"
         {
             /* new T[N]() -- value-initialized array: same as new T[N]{} */
             ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-6)].yystate.yyloc).first_line);
@@ -7631,28 +7652,28 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->b = ast_new(AST_INIT_LIST, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-6)].yystate.yyloc).first_line);
         }
-#line 7635 "src/parser.c"
+#line 7656 "src/parser.c"
     break;
 
   case 342: /* unary_expr: NEW type_spec new_stars '[' expr ']' '(' ')'  */
-#line 3932 "src/parser.y"
+#line 3953 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_NEW, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-7)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-6)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-7)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->b = ast_new(AST_INIT_LIST, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-7)].yystate.yyloc).first_line);
         }
-#line 7646 "src/parser.c"
+#line 7667 "src/parser.c"
     break;
 
   case 343: /* unary_expr: DELETE unary_expr  */
-#line 3939 "src/parser.y"
+#line 3960 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_DELETE, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7652 "src/parser.c"
+#line 7673 "src/parser.c"
     break;
 
   case 344: /* unary_expr: DELETE '[' ']' unary_expr  */
-#line 3941 "src/parser.y"
+#line 3962 "src/parser.y"
         {
             /* delete[] ptr -- see ast.h's own doc comment on AST_DELETE
              * for why this currently lowers identically to plain
@@ -7663,22 +7684,22 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->ival = 1;
         }
-#line 7667 "src/parser.c"
+#line 7688 "src/parser.c"
     break;
 
   case 345: /* unary_expr: '(' type_spec pointer_opt '(' '*' ')' '(' opt_func_ptr_param_list ')' ')' unary_expr  */
-#line 3952 "src/parser.y"
+#line 3973 "src/parser.y"
         {
             /* a cast to a function pointer: `(void (*)(int))handler` */
             ((*yyvalp).node) = ast_new(AST_CAST, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-10)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = ast_wrap_func_ptr(apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-9)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-8)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-10)].yystate.yyloc).first_line), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-10)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7678 "src/parser.c"
+#line 7699 "src/parser.c"
     break;
 
   case 346: /* unary_expr: '(' type_spec pointer_opt ')' unary_expr  */
-#line 3959 "src/parser.y"
+#line 3980 "src/parser.y"
         {
             /* C-style cast -- (Type)expr, (Type *)expr, (Type &)expr.
              * AST_CAST already existed (lower.c has been synthesizing
@@ -7702,11 +7723,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7706 "src/parser.c"
+#line 7727 "src/parser.c"
     break;
 
   case 347: /* unary_expr: SIZEOF '(' type_spec pointer_opt ')'  */
-#line 3983 "src/parser.y"
+#line 4004 "src/parser.y"
         {
             /* sizeof(Type) -- the type-taking form. Same disambiguation
              * reasoning as the C-style cast just above for WHETHER this
@@ -7754,21 +7775,21 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node) = ast_new(AST_SIZEOF, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-4)].yystate.yyloc).first_line);
         }
-#line 7758 "src/parser.c"
+#line 7779 "src/parser.c"
     break;
 
   case 348: /* unary_expr: SIZEOF '(' type_spec pointer_opt array_bracket_list ')'  */
-#line 4031 "src/parser.y"
+#line 4052 "src/parser.y"
         {
             /* sizeof(int[10]), sizeof(Particle[4][2]): the size of an array type */
             ((*yyvalp).node) = ast_new(AST_SIZEOF, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line);
             ((*yyvalp).node)->type = ast_wrap_array_dims(apply_ptr((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.node), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.ival), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-5)].yystate.yyloc).first_line);
         }
-#line 7768 "src/parser.c"
+#line 7789 "src/parser.c"
     break;
 
   case 349: /* unary_expr: SIZEOF unary_expr  */
-#line 4037 "src/parser.y"
+#line 4058 "src/parser.y"
         {
             /* sizeof expr / sizeof(expr) -- the expression-taking form.
              * No separate parenthesized alternative needed here:
@@ -7781,11 +7802,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node) = ast_new(AST_SIZEOF, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7785 "src/parser.c"
+#line 7806 "src/parser.c"
     break;
 
   case 350: /* unary_expr: cpp_cast_kw '<' type_spec pointer_opt '>' '(' expr ')'  */
-#line 4050 "src/parser.y"
+#line 4071 "src/parser.y"
         {
             /* C++-style cast -- static_cast<T>(x), const_cast<T>(x),
              * reinterpret_cast<T>(x), dynamic_cast<T>(x). All four
@@ -7813,119 +7834,119 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->ival = ((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-7)].yystate.yysemantics.yyval.ival) == 3) ? 1 : 0; /* 1 only for dynamic_cast */
         }
-#line 7817 "src/parser.c"
+#line 7838 "src/parser.c"
     break;
 
   case 351: /* cpp_cast_kw: STATIC_CAST  */
-#line 4088 "src/parser.y"
+#line 4109 "src/parser.y"
                          { ((*yyvalp).ival) = 0; }
-#line 7823 "src/parser.c"
+#line 7844 "src/parser.c"
     break;
 
   case 352: /* cpp_cast_kw: CONST_CAST  */
-#line 4089 "src/parser.y"
+#line 4110 "src/parser.y"
                           { ((*yyvalp).ival) = 1; }
-#line 7829 "src/parser.c"
+#line 7850 "src/parser.c"
     break;
 
   case 353: /* cpp_cast_kw: REINTERPRET_CAST  */
-#line 4090 "src/parser.y"
+#line 4111 "src/parser.y"
                            { ((*yyvalp).ival) = 2; }
-#line 7835 "src/parser.c"
+#line 7856 "src/parser.c"
     break;
 
   case 354: /* cpp_cast_kw: DYNAMIC_CAST  */
-#line 4091 "src/parser.y"
+#line 4112 "src/parser.y"
                             { ((*yyvalp).ival) = 3; }
-#line 7841 "src/parser.c"
+#line 7862 "src/parser.c"
     break;
 
   case 355: /* expr: unary_expr  */
-#line 4095 "src/parser.y"
+#line 4116 "src/parser.y"
                            { ((*yyvalp).node) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7847 "src/parser.c"
+#line 7868 "src/parser.c"
     break;
 
   case 356: /* expr: expr '*' expr  */
-#line 4096 "src/parser.y"
+#line 4117 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("*"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7853 "src/parser.c"
+#line 7874 "src/parser.c"
     break;
 
   case 357: /* expr: expr '/' expr  */
-#line 4097 "src/parser.y"
+#line 4118 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("/"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7859 "src/parser.c"
+#line 7880 "src/parser.c"
     break;
 
   case 358: /* expr: expr '%' expr  */
-#line 4098 "src/parser.y"
+#line 4119 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("%"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7865 "src/parser.c"
+#line 7886 "src/parser.c"
     break;
 
   case 359: /* expr: expr '+' expr  */
-#line 4099 "src/parser.y"
+#line 4120 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("+"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7871 "src/parser.c"
+#line 7892 "src/parser.c"
     break;
 
   case 360: /* expr: expr '-' expr  */
-#line 4100 "src/parser.y"
+#line 4121 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("-"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7877 "src/parser.c"
+#line 7898 "src/parser.c"
     break;
 
   case 361: /* expr: expr '<' expr  */
-#line 4101 "src/parser.y"
+#line 4122 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("<"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7883 "src/parser.c"
+#line 7904 "src/parser.c"
     break;
 
   case 362: /* expr: expr '>' expr  */
-#line 4102 "src/parser.y"
+#line 4123 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup(">"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7889 "src/parser.c"
+#line 7910 "src/parser.c"
     break;
 
   case 363: /* expr: expr LE expr  */
-#line 4103 "src/parser.y"
+#line 4124 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("<="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7895 "src/parser.c"
+#line 7916 "src/parser.c"
     break;
 
   case 364: /* expr: expr GE expr  */
-#line 4104 "src/parser.y"
+#line 4125 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup(">="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7901 "src/parser.c"
+#line 7922 "src/parser.c"
     break;
 
   case 365: /* expr: expr EQ expr  */
-#line 4105 "src/parser.y"
+#line 4126 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("=="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7907 "src/parser.c"
+#line 7928 "src/parser.c"
     break;
 
   case 366: /* expr: expr NE expr  */
-#line 4106 "src/parser.y"
+#line 4127 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("!="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7913 "src/parser.c"
+#line 7934 "src/parser.c"
     break;
 
   case 367: /* expr: expr ANDAND expr  */
-#line 4107 "src/parser.y"
+#line 4128 "src/parser.y"
                         { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("&&"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7919 "src/parser.c"
+#line 7940 "src/parser.c"
     break;
 
   case 368: /* expr: expr OROR expr  */
-#line 4108 "src/parser.y"
+#line 4129 "src/parser.y"
                         { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("||"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7925 "src/parser.c"
+#line 7946 "src/parser.c"
     break;
 
   case 369: /* expr: expr '&' expr  */
-#line 4110 "src/parser.y"
+#line 4131 "src/parser.y"
         {
             /* Binary bitwise-AND -- coexists with unary_expr's own
              * "'&' unary_expr" (address-of) the exact same way binary
@@ -7937,101 +7958,101 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
              * this grammar already relies on, not a new risk. */
             ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("&"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 7941 "src/parser.c"
+#line 7962 "src/parser.c"
     break;
 
   case 370: /* expr: expr '|' expr  */
-#line 4121 "src/parser.y"
+#line 4142 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("|"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7947 "src/parser.c"
+#line 7968 "src/parser.c"
     break;
 
   case 371: /* expr: expr '^' expr  */
-#line 4122 "src/parser.y"
+#line 4143 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("^"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7953 "src/parser.c"
+#line 7974 "src/parser.c"
     break;
 
   case 372: /* expr: expr SHL expr  */
-#line 4123 "src/parser.y"
+#line 4144 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("<<"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7959 "src/parser.c"
+#line 7980 "src/parser.c"
     break;
 
   case 373: /* expr: expr SHR expr  */
-#line 4124 "src/parser.y"
+#line 4145 "src/parser.y"
                        { ((*yyvalp).node) = ast_new(AST_BINOP, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup(">>"); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7965 "src/parser.c"
+#line 7986 "src/parser.c"
     break;
 
   case 374: /* expr: expr '=' expr  */
-#line 4126 "src/parser.y"
+#line 4147 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7971 "src/parser.c"
+#line 7992 "src/parser.c"
     break;
 
   case 375: /* expr: expr PLUSEQ expr  */
-#line 4128 "src/parser.y"
+#line 4149 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("+="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7977 "src/parser.c"
+#line 7998 "src/parser.c"
     break;
 
   case 376: /* expr: expr MINUSEQ expr  */
-#line 4130 "src/parser.y"
+#line 4151 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("-="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7983 "src/parser.c"
+#line 8004 "src/parser.c"
     break;
 
   case 377: /* expr: expr STAREQ expr  */
-#line 4132 "src/parser.y"
+#line 4153 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("*="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7989 "src/parser.c"
+#line 8010 "src/parser.c"
     break;
 
   case 378: /* expr: expr SLASHEQ expr  */
-#line 4134 "src/parser.y"
+#line 4155 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("/="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 7995 "src/parser.c"
+#line 8016 "src/parser.c"
     break;
 
   case 379: /* expr: expr ANDEQ expr  */
-#line 4136 "src/parser.y"
+#line 4157 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("&="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 8001 "src/parser.c"
+#line 8022 "src/parser.c"
     break;
 
   case 380: /* expr: expr OREQ expr  */
-#line 4138 "src/parser.y"
+#line 4159 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("|="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 8007 "src/parser.c"
+#line 8028 "src/parser.c"
     break;
 
   case 381: /* expr: expr MODEQ expr  */
-#line 4140 "src/parser.y"
+#line 4161 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("%="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 8013 "src/parser.c"
+#line 8034 "src/parser.c"
     break;
 
   case 382: /* expr: expr XOREQ expr  */
-#line 4142 "src/parser.y"
+#line 4163 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("^="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 8019 "src/parser.c"
+#line 8040 "src/parser.c"
     break;
 
   case 383: /* expr: expr SHLEQ expr  */
-#line 4144 "src/parser.y"
+#line 4165 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup("<<="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 8025 "src/parser.c"
+#line 8046 "src/parser.c"
     break;
 
   case 384: /* expr: expr SHREQ expr  */
-#line 4146 "src/parser.y"
+#line 4167 "src/parser.y"
         { ((*yyvalp).node) = ast_new(AST_ASSIGN, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yyloc).first_line); ((*yyvalp).node)->str1 = strdup(">>="); ((*yyvalp).node)->a = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node); ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node); }
-#line 8031 "src/parser.c"
+#line 8052 "src/parser.c"
     break;
 
   case 385: /* expr: expr '?' expr ':' expr  */
-#line 4148 "src/parser.y"
+#line 4169 "src/parser.y"
         {
             /* Ternary/conditional expression -- cond ? true : false.
              * Explicit %prec '?' overrides bison's own default (the
@@ -8056,105 +8077,105 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->b = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.node);
             ((*yyvalp).node)->c = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node);
         }
-#line 8060 "src/parser.c"
+#line 8081 "src/parser.c"
     break;
 
   case 386: /* opt_arg_list: %empty  */
-#line 4175 "src/parser.y"
+#line 4196 "src/parser.y"
                    { ((*yyvalp).list) = ast_list_new(); }
-#line 8066 "src/parser.c"
+#line 8087 "src/parser.c"
     break;
 
   case 387: /* opt_arg_list: arg_list  */
-#line 4176 "src/parser.y"
+#line 4197 "src/parser.y"
                     { ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.list); }
-#line 8072 "src/parser.c"
+#line 8093 "src/parser.c"
     break;
 
   case 388: /* arg_list: expr  */
-#line 4180 "src/parser.y"
+#line 4201 "src/parser.y"
                             { ((*yyvalp).list) = ast_list_new(); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 8078 "src/parser.c"
+#line 8099 "src/parser.c"
     break;
 
   case 389: /* arg_list: arg_list ',' expr  */
-#line 4181 "src/parser.y"
+#line 4202 "src/parser.y"
                              { ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 8084 "src/parser.c"
+#line 8105 "src/parser.c"
     break;
 
   case 390: /* arg_list: braced_init  */
-#line 4182 "src/parser.y"
+#line 4203 "src/parser.y"
                              { braced_arg_error((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).list) = ast_list_new(); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 8090 "src/parser.c"
+#line 8111 "src/parser.c"
     break;
 
   case 391: /* arg_list: arg_list ',' braced_init  */
-#line 4183 "src/parser.y"
+#line 4204 "src/parser.y"
                                { braced_arg_error((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line); ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 8096 "src/parser.c"
+#line 8117 "src/parser.c"
     break;
 
   case 392: /* string_seq: STRING_LITERAL  */
-#line 4194 "src/parser.y"
+#line 4215 "src/parser.y"
                                     { ((*yyvalp).str) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str); }
-#line 8102 "src/parser.c"
+#line 8123 "src/parser.c"
     break;
 
   case 393: /* string_seq: string_seq STRING_LITERAL  */
-#line 4195 "src/parser.y"
+#line 4216 "src/parser.y"
                                     { ((*yyvalp).str) = join_string_literals((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.str), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str)); }
-#line 8108 "src/parser.c"
+#line 8129 "src/parser.c"
     break;
 
   case 394: /* asm_string_list: STRING_LITERAL  */
-#line 4207 "src/parser.y"
+#line 4228 "src/parser.y"
         {
             ((*yyvalp).list) = ast_list_new();
             AstNode *lit = ast_new(AST_STRING_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line);
             lit->str1 = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str);
             ast_list_append(&((*yyvalp).list), lit);
         }
-#line 8119 "src/parser.c"
+#line 8140 "src/parser.c"
     break;
 
   case 395: /* asm_string_list: asm_string_list STRING_LITERAL  */
-#line 4214 "src/parser.y"
+#line 4235 "src/parser.y"
         {
             ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list);
             AstNode *lit = ast_new(AST_STRING_LIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yyloc).first_line);
             lit->str1 = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.str);
             ast_list_append(&((*yyvalp).list), lit);
         }
-#line 8130 "src/parser.c"
+#line 8151 "src/parser.c"
     break;
 
   case 396: /* opt_member_init_list: %empty  */
-#line 4239 "src/parser.y"
+#line 4260 "src/parser.y"
                                      { ((*yyvalp).node) = NULL; }
-#line 8136 "src/parser.c"
+#line 8157 "src/parser.c"
     break;
 
   case 397: /* opt_member_init_list: ':' member_init_list  */
-#line 4240 "src/parser.y"
+#line 4261 "src/parser.y"
                                       { ((*yyvalp).node) = ast_new(AST_MEMBER_INIT_LIST, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line); ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.list); }
-#line 8142 "src/parser.c"
+#line 8163 "src/parser.c"
     break;
 
   case 398: /* member_init_list: member_init  */
-#line 4244 "src/parser.y"
+#line 4265 "src/parser.y"
                                            { ((*yyvalp).list) = ast_list_new(); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 8148 "src/parser.c"
+#line 8169 "src/parser.c"
     break;
 
   case 399: /* member_init_list: member_init_list ',' member_init  */
-#line 4245 "src/parser.y"
+#line 4266 "src/parser.y"
                                             { ((*yyvalp).list) = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-2)].yystate.yysemantics.yyval.list); ast_list_append(&((*yyvalp).list), (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)); }
-#line 8154 "src/parser.c"
+#line 8175 "src/parser.c"
     break;
 
   case 400: /* member_init: IDENTIFIER '(' opt_arg_list ')'  */
-#line 4250 "src/parser.y"
+#line 4271 "src/parser.y"
         {
             /* An ordinary member field's own name -- see this section's
              * own header comment above for why this is accepted
@@ -8163,11 +8184,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list);
         }
-#line 8167 "src/parser.c"
+#line 8188 "src/parser.c"
     break;
 
   case 401: /* member_init: IDENTIFIER braced_init  */
-#line 4259 "src/parser.y"
+#line 4280 "src/parser.y"
         {
             /* `: m{ {1}, {2} }` / `: x{5}` -- the C++11 braced form. The items
              * are the argument list of the parenthesized form (for an array
@@ -8178,21 +8199,21 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)->list;
         }
-#line 8182 "src/parser.c"
+#line 8203 "src/parser.c"
     break;
 
   case 402: /* member_init: TYPE_NAME braced_init  */
-#line 4270 "src/parser.y"
+#line 4291 "src/parser.y"
         {
             ((*yyvalp).node) = ast_new(AST_MEMBER_INIT, (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yyloc).first_line);
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (0)].yystate.yysemantics.yyval.node)->list;
         }
-#line 8192 "src/parser.c"
+#line 8213 "src/parser.c"
     break;
 
   case 403: /* member_init: TYPE_NAME '(' opt_arg_list ')'  */
-#line 4276 "src/parser.y"
+#line 4297 "src/parser.y"
         {
             /* A registered class name -- the base-class-delegation case
              * this round actually implements. Whether $1 is genuinely
@@ -8204,11 +8225,11 @@ yyuserAction (yyRuleNum yyrule, int yyrhslen, yyGLRStackItem* yyvsp,
             ((*yyvalp).node)->str1 = strdup((YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-3)].yystate.yysemantics.yyval.str));
             ((*yyvalp).node)->list = (YY_CAST (yyGLRStackItem const *, yyvsp)[YYFILL (-1)].yystate.yysemantics.yyval.list);
         }
-#line 8208 "src/parser.c"
+#line 8229 "src/parser.c"
     break;
 
 
-#line 8212 "src/parser.c"
+#line 8233 "src/parser.c"
 
       default: break;
     }
@@ -9971,7 +9992,7 @@ yypdumpstack (yyGLRStack* yystackp)
 
 
 
-#line 4289 "src/parser.y"
+#line 4310 "src/parser.y"
 
 
 void yyerror(const char *msg) {

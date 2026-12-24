@@ -8,6 +8,21 @@
   v32cc (20261224-dev or later); for the stock compiler the numbers are written into the generated C
   (`src/prescan.c`, `src/lower.c`, `src/codegen.c`). Works across linked files; flip marks are dropped with a warning
   (new kind `tilemap`). The reader is `src/tmx.c` / `inc/tmx.h`. Tests: `tests/tilemap.sh`, `tests/221sample.cpp`.
+- Gaps found by building a data structures course (CSCS2320's Switchyard game) on v32c++, with every file transpiled
+  by itself (`-c`) and linked as objects; `tests/222sep` and `tests/separate222.sh` cover them:
+  - **Fix: `delete` of an object whose destructor is only declared in the class** (not virtual, defined in another
+    file) ran no destructor: `v32_delete_Class` only called one with a body. It is called now whenever the output
+    links objects, and so for `delete[]` and the arena's records (`src/codegen.c`, `src/lower.c`).
+  - **Fix: `T b = a;` with a copy constructor declared in the class and defined in another file** copied the object
+    word by word; it calls the copy constructor now, as a definition in the same file always did (`src/sema.c`).
+  - **Fix: range-for over a class iterator** (`for (int id : train)` over a class whose `begin()` returns an object
+    with `*`, `++` and `!=`) assumed a pointer iterator unless the element was `auto`. The iterator's type now comes
+    from `begin()`; `end()` is asked for once, before the loop, into a variable of its own (as in C++), so an
+    `operator!=` taking a reference gets an lvalue (`src/parser.y`).
+  - **Fix: `*this` inside a member** of a class that has an `operator*` of its own called that operator; `*this` is
+    the object (`src/sema.c`).
+  - **Fix: a `static` local with `-g` and `-c`**: `static` came out before the `#line` marker of its declaration,
+    which no C compiler takes (`src/codegen.c`).
 
 ## 20261223-dev
 
