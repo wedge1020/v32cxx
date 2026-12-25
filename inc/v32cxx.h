@@ -28,7 +28,7 @@
  * configuration.
  */
 
-#define  VERSION  "20261224-dev"
+#define  VERSION  "20261225-dev"
 #define  AUTHOR   "Matthew Haas"
 #define  URL      "https://github.com/wedge1020/v32cxx"
 

@@ -50,6 +50,14 @@ for w in pulse25 nestri noise square; do [ -s music/v32synth_$w.wav ] || fail "m
 [ ! -e music/v32synth_sine.wav ] || fail "a wave the file does not use was written"
 grep -q 'demo.tone' a.d || fail "-MD does not list the .tone"
 
+# the heights of the waves without jumps: word 19 of an instrument, past its low 16 bits (bass: nestri; not lead)
+"$bin" --no-build-scripts -E a.cpp > pre.txt 2>/dev/null || true
+[ "$(sed -n '/__v32_romd_v32synth_bank_tunes:"/,/^ *}/p' a.c | grep -c 'integer 533"')" -ge 1 ] || fail "no heights of nestri in the bank"
+
+# the volumes of the groups and of a voice
+printf '#tone tunes "music/demo.tone"\nvoid main() { synth_volume_music( 9 ); synth_volume_sfx( 7 ); synth_volume_voice( 2, 5 ); }\n' > vol.cpp
+"$bin" --no-build-scripts -o vol.c vol.cpp >out.txt 2>&1 || fail "volumes: $(cat out.txt)"
+
 # C input
 cp a.cpp c.c
 "$bin" --no-build-scripts -o c_out.c c.c >out.txt 2>&1 || fail "C input: $(cat out.txt)"

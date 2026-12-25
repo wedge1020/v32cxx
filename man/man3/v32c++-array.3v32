@@ -1,4 +1,4 @@
-.TH V32C++\-ARRAY 3v32 "December 24, 2026" "v32c++ 20261224-dev" "v32c++ Library"
+.TH V32C++\-ARRAY 3v32 "December 25, 2026" "v32c++ 20261225-dev" "v32c++ Library"
 .SH NAME
 v32c++\-array \- std::array in v32c++, a fixed-size container
 .SH SYNOPSIS

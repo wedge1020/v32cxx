@@ -71,15 +71,18 @@ Le lecteur utilise les canaux 4 à 15 de la SPU (8 voix pour la musique, 4 pour 
 | `synth_music_playing()` | 1 tant qu'une voix de musique joue |
 | `synth_note(voice, inst, note, frames, volume)` | une note : `voice` 1..12, `inst` un instrument (`NAME_lead`), `note` un numéro MIDI (60 = do central ; 0 relâche la voix), `frames` sa durée avant le relâchement (0 = tenue), `volume` 0..15 |
 | `synth_volume(v)` | volume général, 0..15 (15 par défaut) |
+| `synth_volume_music(v)` | volume des voix de musique (1 à 8, canaux 4 à 11 de la SPU), 0..15 (15 par défaut) |
+| `synth_volume_sfx(v)` | volume des voix d'effets (9 à 12, canaux 12 à 15 de la SPU), 0..15 (15 par défaut) |
+| `synth_volume_voice(voice, v)` | volume d'une voix, 1..12, 0..15 (15 par défaut) ; les autres numéros de voix sont ignorés |
 
 Toutes les fonctions prennent les adresses que définit `#tone` ; rien n'est vérifié à l'exécution. Ce sont des fonctions
 C : elles ne sont pas dans `namespace v32`.
 
-## Coûts (v32sim, 20261217)
+## Coûts (v32sim, 20261225)
 
 | Programme | Cycles par image (sur 250 000) |
 |---|---|
-| un morceau à 7 voix et 4 effets (`chiptune.tone`, `--compiler=v32cc`) | 1 280 en moyenne, 1 820 au p95, 2 790 au maximum |
+| un morceau à 7 voix et 4 effets (`chiptune.tone`, `--compiler=v32cc`) | 3 046 en moyenne, 6 582 au p95, 8 241 au maximum |
 
 Les formes d'onde occupent environ 28 Ko de la cartouche (dont 16 Ko pour la longue onde `noise`, seulement si un
 instrument l'utilise) ; un morceau coûte 2 mots par note.
@@ -205,9 +208,31 @@ images.
 
 ADSR linéaire en images : attaque de 0 à 1, déclin jusqu'au niveau de maintien, maintien jusqu'à la fin de la durée
 sonore de la note, relâchement jusqu'à 0. Volume du canal = niveau x volume de l'instrument x volume de la note (`v`/15)
-x volume général, écrit à chaque image. Un début de note, c'est STOP, ASSIGN du son, réglage du volume et de la vitesse,
-PLAY (un son ne peut être assigné qu'à un canal arrêté, et PLAY prend l'indicateur de boucle dans le son, donc le
-lecteur le règle avant ASSIGN).
+x volume général x volume du groupe de la voix (musique ou effets) x volume propre de la voix, écrit à chaque image.
+
+### Pas de claquements
+
+Un son qui saute d'une hauteur à une autre produit un claquement. Ce serait le cas d'une note qui commencerait au début de
+son onde alors que la précédente sonne encore, d'une note qui s'arrêterait au milieu d'une onde, ou d'une enveloppe courte
+qui ferait un grand pas en une seule image. Le lecteur masque donc ces sauts pour les ondes qui n'en ont pas elles-mêmes :
+`sine`, `triangle`, `nestri` et les ondes douces.
+
+- La banque contient 65 hauteurs de chacune de ces ondes (une tous les 4 échantillons), et l'onde est enregistrée de façon
+  à commencer là où elle passe par zéro en montant.
+- Un début de note n'écrit rien dans la SPU : ce que jouait la voix continue jusqu'à ce que `synth_update()` fasse avancer
+  la voix dans la même image. La nouvelle onde commence alors (STOP, ASSIGN du son, PLAY ; un son ne peut être assigné
+  qu'à un canal arrêté, et PLAY prend l'indicateur de boucle dans le son) à la position où elle est aussi haute que ce
+  qu'on a entendu en dernier, dans le même sens si possible. Son attaque part du volume qui sonnait encore, et non de 0.
+- Quand le volume d'une voix change de plus de 0,03 en une image, sa position se déplace de la même façon. Si l'onde
+  n'atteint cette hauteur nulle part au nouveau volume, le volume de cette image ne baisse que jusqu'à ce que la crête de
+  l'onde l'atteigne, et le reste suit aux images suivantes. Si cette image devait finir de nouveau près d'une crête, elle
+  joue un peu plus vite, jusqu'au prochain endroit où l'onde est basse. `SPU_ChannelVolume` peut donc dépasser la valeur
+  de l'enveloppe pendant trois images au plus.
+- Une note finie, ou arrêtée, continue jusqu'à la fin de la période de son onde (`SPU_ChannelLoopEnabled` = 0), un zéro,
+  et le canal s'y arrête de lui-même : au plus 256 échantillons de l'onde, moins d'une image pour la plupart des notes.
+
+`saw`, `square`, les impulsions, `noise` et `pnoise` sont faites de sauts : elles commencent, changent et s'arrêtent
+aussitôt.
 
 ### Cadencement
 

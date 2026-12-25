@@ -69,15 +69,18 @@ El reproductor usa los canales 4 a 15 de la SPU (8 voces para la música, 4 para
 | `synth_music_playing()` | 1 mientras suena alguna voz de música |
 | `synth_note(voice, inst, note, frames, volume)` | una nota: `voice` 1..12, `inst` un instrumento (`NAME_lead`), `note` un número MIDI (60 = do central; 0 libera la voz), `frames` cuánto dura antes de la liberación (0 = sostenida), `volume` 0..15 |
 | `synth_volume(v)` | volumen general, 0..15 (por defecto 15) |
+| `synth_volume_music(v)` | volumen de las voces de música (1 a 8, canales 4 a 11 de la SPU), 0..15 (por defecto 15) |
+| `synth_volume_sfx(v)` | volumen de las voces de efectos (9 a 12, canales 12 a 15 de la SPU), 0..15 (por defecto 15) |
+| `synth_volume_voice(voice, v)` | volumen de una voz, 1..12, 0..15 (por defecto 15); otros números de voz se ignoran |
 
 Todas las funciones toman las direcciones que define `#tone`; nada se comprueba en tiempo de ejecución. Al ser funciones
 de C, no están en `namespace v32`.
 
-## Costes (v32sim, 20261217)
+## Costes (v32sim, 20261225)
 
 | Programa | Ciclos por fotograma (de 250.000) |
 |---|---|
-| una canción de 7 voces y 4 efectos (`chiptune.tone`, `--compiler=v32cc`) | 1.280 de media, 1.820 p95, 2.790 máx. |
+| una canción de 7 voces y 4 efectos (`chiptune.tone`, `--compiler=v32cc`) | 3.046 de media, 6.582 p95, 8.241 máx. |
 
 Las formas de onda ocupan unos 28 KB del cartucho (16 KB de ellos la onda larga `noise`, solo si algún instrumento la
 usa); una canción ocupa 2 palabras por nota.
@@ -204,9 +207,33 @@ tras su retardo; el deslizamiento suma su velocidad en cada fotograma; el arpegi
 
 ADSR lineal en fotogramas: ataque de 0 a 1, caída hasta el nivel de sostenimiento, sostenimiento hasta que termina la
 duración sonora de la nota, liberación hasta 0. Volumen del canal = nivel x volumen del instrumento x volumen de la nota
-(`v`/15) x volumen general, escrito en cada fotograma. Un inicio de nota es STOP, ASSIGN del sonido, ajuste de volumen y
-velocidad, PLAY (un sonido solo puede asignarse a un canal detenido, y PLAY toma el indicador de bucle del sonido, así
-que el reproductor lo fija antes de ASSIGN).
+(`v`/15) x volumen general x volumen del grupo de la voz (música o efectos) x volumen propio de la voz, escrito en cada
+fotograma.
+
+### Sin chasquidos
+
+Un sonido que salta de una altura a otra produce un chasquido. Lo harían una nota que empezara al principio de su onda
+mientras la anterior aún sonaba, una nota que se detuviera en mitad de una onda o una envolvente corta que diera un paso
+grande en un solo fotograma. Por eso el reproductor oculta esos saltos en las ondas que no tienen saltos propios: `sine`,
+`triangle`, `nestri` y las ondas suaves.
+
+- El banco contiene 65 alturas de cada una de estas ondas (una cada 4 muestras), y la onda se guarda de modo que empiece
+  donde cruza el cero subiendo.
+- Un inicio de nota no escribe nada en la SPU: lo que la voz estaba tocando sigue hasta que `synth_update()` avanza la voz
+  en ese mismo fotograma. Entonces empieza la onda nueva (STOP, ASSIGN del sonido, PLAY; un sonido solo puede asignarse a
+  un canal detenido, y PLAY toma el indicador de bucle del sonido) en la posición donde está a la misma altura que lo
+  último que se oyó, y en el mismo sentido si es posible. Su ataque parte del volumen que aún sonaba, no de 0.
+- Cuando el volumen de una voz cambia más de 0,03 en un fotograma, su posición se mueve del mismo modo. Si con el volumen
+  nuevo la onda no llega a esa altura en ningún punto, el volumen de ese fotograma baja solo hasta que la cresta de la
+  onda la alcance, y el resto sigue en los fotogramas siguientes. Si ese fotograma fuera a terminar otra vez cerca de una
+  cresta, suena un poco más rápido, hasta el siguiente punto donde la onda es baja. Así, `SPU_ChannelVolume` puede quedar
+  por encima del valor de la envolvente durante tres fotogramas como mucho.
+- Una nota que termina, o que se detiene, sigue hasta el final del periodo de su onda (`SPU_ChannelLoopEnabled` = 0), que
+  es un cero, y el canal se detiene ahí por sí solo: como mucho 256 muestras de la onda, menos de un fotograma en la
+  mayoría de las notas.
+
+`saw`, `square`, los pulsos, `noise` y `pnoise` están hechos de saltos, así que empiezan, cambian y se detienen al
+instante.
 
 ### Temporización
 

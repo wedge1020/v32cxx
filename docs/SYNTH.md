@@ -66,15 +66,18 @@ calls, and `v32::Channel`s, on channels 0 to 3.
 | `synth_music_playing()` | 1 while any music voice plays |
 | `synth_note(voice, inst, note, frames, volume)` | one note: `voice` 1..12, `inst` an instrument (`NAME_lead`), `note` a MIDI number (60 = middle C; 0 releases the voice), `frames` how long before the release (0 = held), `volume` 0..15 |
 | `synth_volume(v)` | master volume, 0..15 (default 15) |
+| `synth_volume_music(v)` | volume of the music voices (1 to 8, SPU channels 4 to 11), 0..15 (default 15) |
+| `synth_volume_sfx(v)` | volume of the effect voices (9 to 12, SPU channels 12 to 15), 0..15 (default 15) |
+| `synth_volume_voice(voice, v)` | volume of one voice, 1..12, 0..15 (default 15); other voice numbers are ignored |
 
 All functions take the addresses that `#tone` defines; nothing is checked at run time. Being C functions, they are not
 in `namespace v32`.
 
-## Costs (v32sim, 20261217)
+## Costs (v32sim, 20261225)
 
 | Program | Cycles a frame (of 250,000) |
 |---|---|
-| a 7-voice song and 4 effects (`chiptune.tone`, `--compiler=v32cc`) | 1,280 mean, 1,820 p95, 2,790 max |
+| a 7-voice song and 4 effects (`chiptune.tone`, `--compiler=v32cc`) | 3,046 mean, 6,582 p95, 8,241 max |
 
 The waveforms are about 28 KB of the cartridge (16 KB of it the long `noise` wave, only if an instrument uses it); a
 song is 2 words a note.
@@ -205,11 +208,31 @@ slide adds its rate every frame; the arpeggio steps every `arpspeed` frames.
 
 Linear ADSR in frames: attack from 0 to 1, decay to the sustain level,
 sustain until the note's gate ends, release to 0. Channel volume = level x
-instrument volume x note volume (`v`/15) x master volume, written every
-frame. A note-on is STOP, ASSIGN sound, set volume and speed, PLAY (a sound
-can only be assigned to a stopped channel, and PLAY takes the loop flag from
-the sound, so the player sets it before ASSIGN).
+instrument volume x note volume (`v`/15) x master volume x the volume of the
+voice's group (music or effects) x the voice's own volume, written every
+frame.
 
+### No clicks
+
+A sound that jumps from one height to another clicks. A note that started at the beginning of its wave while the last one
+still sounded, a note that stopped in the middle of a wave, or a short envelope that takes a big step in one frame would
+do that, so the player hides those jumps for the waves that have none of their own: `sine`, `triangle`, `nestri` and the
+soft waves.
+
+- The bank has 65 heights of each of these waves (one every 4 samples), and the wave is stored so that it starts where it
+  rises through zero.
+- A note-on writes nothing to the SPU: what the voice was playing goes on until `synth_update()` steps the voice in the same
+  frame. The new wave then starts (STOP, ASSIGN sound, PLAY; a sound can only be assigned to a stopped channel, and PLAY
+  takes the loop flag from the sound) at the position where it is as high as what was heard last, going the same way if
+  it can. Its attack starts from the volume that was still sounding instead of from 0.
+- When a voice's volume changes by more than 0.03 in a frame, its position moves in the same way. If the wave is nowhere
+  high enough at the new volume, the volume of that frame falls only so far that the crest of the wave is, and the rest
+  follows in the next frames. If that frame would end near a crest again, it plays a little faster, to the next place
+  where the wave is low. So `SPU_ChannelVolume` can be above the envelope's value for up to three frames.
+- A note that is over, or stopped, plays on to the end of its wave's period (`SPU_ChannelLoopEnabled` = 0), a zero, and
+  the channel stops there by itself: up to 256 samples of the wave, less than a frame for most notes.
+
+`saw`, `square`, the pulses, `noise` and `pnoise` are made of jumps, so they start, step and stop at once.
 
 ### Timing
 

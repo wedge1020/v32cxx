@@ -1,6 +1,18 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261225-dev
+
+- **Fix: the V32SYNTH player clicked.** A note that began while another sounded, a note that ended in the middle of
+  its wave, and a large step of a short envelope made the sound jump, which was heard as crackling (HULLABAHUE's
+  music). The player now starts a note, and moves a voice whose volume takes a large step, where its wave is as high
+  as what was heard last, and lets a finished note run to the end of its wave. For `sine`, `triangle`, `nestri` and
+  the soft waves; `saw`, the pulses and the noises are made of jumps and play as before.
+- `v32/synth.hpp` is v32cc's `v32synth.h` again: `synth_volume_music`, `synth_volume_sfx` and `synth_volume_voice`
+  were missing in it.
+- `src/v32synth.c` puts 65 heights for each of these waves in the bank. `docs/SYNTH.md` (en, es, fr): "No clicks", the
+  three functions, the costs. Test: `tests/synth.sh`.
+
 ## 20261224-dev
 
 - **Tiled maps: `#tilemap NAME "level.tmx" ["Layer"]`**, the line v32cc takes. `NAME[y][x]` is a table in ROM, with
