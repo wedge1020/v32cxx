@@ -1,5 +1,6 @@
 /* link.c -- whole-program linking of several source files. See link.h. */
 #include "warn.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +8,7 @@
 #include "driver.h"
 #include "link.h"
 #include "prescan.h"
+#include "sema.h"
 
 typedef struct LinkSym {
     char *name;
@@ -15,6 +17,7 @@ typedef struct LinkSym {
     int is_def;         /* a function body, or an initialised/non-extern variable */
     int is_var;
     int is_extern;
+    char *signature;    /* C++: a function's parameter types, since overloads share the name; else NULL */
     const AstNode *node;
 } LinkSym;
 
@@ -24,6 +27,22 @@ static int is_symbol_node(const AstNode *n) {
     if (n == NULL || n->str1 == NULL) return 0;
     if (n->kind != AST_FUNC_DEF && n->kind != AST_FUNC_DECL && n->kind != AST_VAR_DECL) return 0;
     return strstr(n->str1, "::") == NULL;       /* a method's out-of-class definition */
+}
+
+/* C++: Box::area(), defined outside its class (or util::half() outside its namespace) */
+static int is_member_definition(const AstNode *n) {
+    return !g_c_mode && n->kind == AST_FUNC_DEF && n->b != NULL && n->b->kind == AST_QUALIFIED_ID;
+}
+
+/* the name by which the linker tells it from others: with its class */
+static char *link_name(const AstNode *n) {
+    if (!is_member_definition(n)) return n->str1;
+    size_t len = strlen(n->str1) + 1;
+    for (int i = 0; i < n->b->list.count; i++) len += strlen(n->b->list.items[i]->str1) + 2;
+    char *out = malloc(len);
+    out[0] = '\0';
+    for (int i = 0; i < n->b->list.count; i++) { strcat(out, n->b->list.items[i]->str1); strcat(out, "::"); }
+    return strcat(out, n->str1);
 }
 
 static const char *node_file(const AstNode *n) { return n->file != NULL ? n->file : g_current_filename; }
@@ -170,7 +189,8 @@ int link_merge(AstList *decls, const char *const *files, int nfiles, int allow_u
         const AstNode *d = kept.items[i];
         if (!is_symbol_node(d)) continue;
         LinkSym *s = &tab.items[tab.count++];
-        s->name = d->str1;
+        s->name = link_name(d);
+        s->signature = !g_c_mode && d->kind == AST_FUNC_DEF ? sema_param_signature(&d->list) : NULL;
         s->tu = kept_tu[i];
         s->is_static = d->is_file_static;
         s->is_var = d->kind == AST_VAR_DECL;
@@ -219,6 +239,7 @@ int link_merge(AstList *decls, const char *const *files, int nfiles, int allow_u
         for (int j = 0; j < i; j++) {
             const LinkSym *b = &tab.items[j];
             if (!b->is_def || b->is_var != a->is_var || strcmp(a->name, b->name) != 0) continue;
+            if (a->signature != NULL && b->signature != NULL && strcmp(a->signature, b->signature) != 0) continue;   /* overloads */
             fprintf(stderr, "%s:%d: error: multiple definition of '%s' (first defined at %s:%d)\n",
                     node_file(a->node), a->node->line, a->name, node_file(b->node), b->node->line);
             errors++;
@@ -289,10 +310,95 @@ static void collect_free_idents(const AstNode *fn, NameSet *out) {
         if (!set_has(&own, used.names[i])) set_add(out, used.names[i]);
 }
 
+/* C++: every name that a function's code, a variable or a class body with code in it could
+ * need from another file: also types, members and methods, which are not plain identifiers.
+ * A method is found by its class: whoever calls b.area() names the class of b, or something
+ * that does (collect_classes). */
+static void set_add_word(NameSet *s, const char *name) {
+    if (name == NULL || !(isalpha((unsigned char)name[0]) || name[0] == '_')) return;
+    for (const char *p = name; *p != '\0'; p++) if (!(isalnum((unsigned char)*p) || *p == '_')) return;
+    set_add(s, name);
+}
+
+static void collect_names(const AstNode *n, NameSet *s) {
+    if (n == NULL) return;
+    if (n->kind != AST_STRING_LIT) {
+        set_add_word(s, n->str1);
+        set_add_word(s, n->str2);
+    }
+    collect_names(n->type, s);
+    collect_names(n->a, s);
+    collect_names(n->b, s);
+    collect_names(n->c, s);
+    collect_names(n->d, s);
+    for (int i = 0; i < n->list.count; i++) collect_names(n->list.items[i], s);
+}
+
+/* a declaration: only what has code or takes room. A class in a header names all its methods,
+ * which is no use of them */
+static void collect_uses(const AstNode *d, NameSet *s) {
+    if (d == NULL) return;
+    if (d->kind == AST_FUNC_DEF || (d->kind == AST_VAR_DECL && !d->is_extern && !d->extern_decl)) collect_names(d, s);
+    else if (d->kind == AST_CLASS_DECL || d->kind == AST_NAMESPACE_DECL || d->kind == AST_VAR_DECL_GROUP) {
+        for (int i = 0; i < d->list.count; i++) collect_uses(d->list.items[i], s);
+    }
+}
+
+/* a class that is used brings in its base, and the classes of its members and of what its
+ * methods return: `game.map.draw()` names none of them but Game's. -> 1 if there was more */
+static int collect_classes(const AstNode *d, NameSet *seen, NameSet *s) {
+    if (d == NULL || (d->kind != AST_CLASS_DECL && d->kind != AST_NAMESPACE_DECL)) return 0;
+    int more = 0;
+    for (int i = 0; i < d->list.count; i++) more |= collect_classes(d->list.items[i], seen, s);
+    if (d->kind != AST_CLASS_DECL || d->str1 == NULL || !set_has(s, d->str1) || set_has(seen, d->str1)) return more;
+    set_add(seen, d->str1);
+    int before = s->count;
+    set_add_word(s, d->str2);
+    for (int i = 0; i < d->list.count; i++) {
+        const AstNode *m = d->list.items[i];
+        if (m == NULL) continue;
+        collect_names(m->type, s);
+        if (m->kind == AST_VAR_DECL_GROUP) for (int k = 0; k < m->list.count; k++) if (m->list.items[k] != NULL) collect_names(m->list.items[k]->type, s);
+    }
+    return more | (s->count > before);
+}
+
+static int has_class(const AstList *decls, const char *name) {
+    for (int i = 0; i < decls->count; i++) {
+        const AstNode *d = decls->items[i];
+        if (d == NULL || (d->kind != AST_CLASS_DECL && d->kind != AST_NAMESPACE_DECL)) continue;
+        if (d->kind == AST_CLASS_DECL && d->str1 != NULL && strcmp(d->str1, name) == 0) return 1;
+        if (has_class(&d->list, name)) return 1;
+    }
+    return 0;
+}
+
+/* what a `Box::area()` or `util::half()` belongs to: the class, or itself in a namespace */
+static void add_owner(const AstNode *d, const AstList *decls, NameSet *owners) {
+    const AstNode *last = d->b->list.count > 0 ? d->b->list.items[d->b->list.count - 1] : NULL;
+    if (last != NULL && last->str1 != NULL && (has_class(decls, last->str1) || strcmp(last->str1, d->str1) == 0)) set_add_word(owners, last->str1);
+    else set_add_word(owners, d->str1);
+}
+
+/* the same inside `namespace util { ... }`. What a header has there is in every file that includes it */
+static void collect_owners(const AstNode *ns, const AstList *decls, NameSet *owners) {
+    for (int i = 0; i < ns->list.count; i++) {
+        const AstNode *d = ns->list.items[i];
+        if (d == NULL) continue;
+        if (d->kind == AST_NAMESPACE_DECL) { collect_owners(d, decls, owners); continue; }
+        const char *file = node_file(d), *dot = file != NULL ? strrchr(file, '.') : NULL;
+        if (dot != NULL && dot[1] == 'h') continue;
+        if (!is_symbol_node(d) || d->is_file_static) continue;
+        if (is_member_definition(d)) add_owner(d, decls, owners);
+        else if (d->kind == AST_FUNC_DEF || (d->kind == AST_VAR_DECL && !d->is_extern && !d->extern_decl)) set_add_word(owners, d->str1);
+    }
+}
+
 void link_list_symbols(AstList *decls, int nfiles, FILE *out) {
     size_t mlen = strlen(LINK_TU_MARKER);
+    if (!g_c_mode) mark_extern_decls(decls);
     for (int t = 0; t < (nfiles > 0 ? nfiles : 1); t++) {
-        NameSet defs = { NULL, 0, 0 }, all_defs = { NULL, 0, 0 }, refs = { NULL, 0, 0 };
+        NameSet defs = { NULL, 0, 0 }, all_defs = { NULL, 0, 0 }, refs = { NULL, 0, 0 }, owners = { NULL, 0, 0 }, seen = { NULL, 0, 0 };
         int tu = 0;
         for (int i = 0; i < decls->count; i++) {
             const AstNode *d = decls->items[i];
@@ -301,11 +407,22 @@ void link_list_symbols(AstList *decls, int nfiles, FILE *out) {
                 tu = atoi(d->str1 + mlen);
                 continue;
             }
+            if (tu == t && !g_c_mode && d != NULL && d->kind == AST_NAMESPACE_DECL) collect_owners(d, decls, &owners);
             if (tu != t || !is_symbol_node(d)) continue;
-            int is_def = d->kind == AST_FUNC_DEF || (d->kind == AST_VAR_DECL && !d->is_extern);
+            int is_def = d->kind == AST_FUNC_DEF || (d->kind == AST_VAR_DECL && !d->is_extern && (g_c_mode || !d->extern_decl));
             if (!is_def) continue;
+            if (is_member_definition(d)) {      /* Box::area(): this file implements (some of) Box */
+                add_owner(d, decls, &owners);
+                continue;
+            }
             set_add(&all_defs, d->str1);
-            if (!d->is_file_static) set_add(&defs, d->str1);
+            if (d->is_file_static) continue;
+            if (g_c_mode || d->kind != AST_FUNC_DEF) { set_add(&defs, d->str1); continue; }
+            char *sig = sema_param_signature(&d->list), *full = malloc(strlen(d->str1) + strlen(sig) + 3);
+            sprintf(full, "%s(%s)", d->str1, sig);       /* overloads may be in several files */
+            set_add(&defs, full);
+            free(sig);
+            free(full);
         }
         tu = 0;
         for (int i = 0; i < decls->count; i++) {
@@ -316,12 +433,18 @@ void link_list_symbols(AstList *decls, int nfiles, FILE *out) {
                 continue;
             }
             if (tu != t || d == NULL) continue;
-            if (d->kind == AST_FUNC_DEF) collect_free_idents(d, &refs);
+            if (!g_c_mode) collect_uses(d, &refs);
+            else if (d->kind == AST_FUNC_DEF) collect_free_idents(d, &refs);
             else if (d->kind == AST_VAR_DECL) collect_idents(d->a, &refs);
+        }
+        for (int more = !g_c_mode; more; ) {
+            more = 0;                       /* of all files: a header with an include guard is read for the first only */
+            for (int i = 0; i < decls->count; i++) more |= collect_classes(decls->items[i], &seen, &refs);
         }
         fprintf(out, "tu %d\n", t);
         for (int i = 0; i < defs.count; i++) fprintf(out, "d %s\n", defs.names[i]);
+        for (int i = 0; i < owners.count; i++) fprintf(out, "c %s\n", owners.names[i]);
         for (int i = 0; i < refs.count; i++)
-            if (!set_has(&all_defs, refs.names[i])) fprintf(out, "r %s\n", refs.names[i]);
+            if (!g_c_mode || !set_has(&all_defs, refs.names[i])) fprintf(out, "r %s\n", refs.names[i]);
     }
 }

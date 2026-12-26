@@ -273,6 +273,10 @@ importa (no se toma dos veces).
 - Los miembros son fuente, no código objeto, así que se leen de nuevo en cada
   enlace. `--list-symbols` (interno) es lo que `--mklib` y el enlace ejecutan,
   como una segunda copia del programa, para leer los símbolos de los archivos.
+- `v32c++` crea y enlaza bibliotecas de archivos C++ de la misma forma. Una clase
+  cuenta entera: cuando el programa la necesita, se toman todos los miembros que
+  tienen alguno de sus métodos. Las sobrecargas de una función, y las funciones de
+  un espacio de nombres, pueden estar cada una en su propio archivo.
 
 ## Ayudas de bajo nivel
 

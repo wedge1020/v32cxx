@@ -276,6 +276,10 @@ membre sur la ligne de commande ne gêne pas (il n'est pas pris deux fois).
   édition de liens. `--list-symbols` (interne) est ce que `--mklib` et l'édition
   de liens exécutent, comme seconde copie du programme, pour lire les symboles
   des fichiers.
+- `v32c++` crée et lie des bibliothèques de fichiers C++ de la même façon. Une
+  classe compte en entier : quand le programme en a besoin, tous les membres qui
+  ont une de ses méthodes sont pris. Les surcharges d’une fonction, et les
+  fonctions d’un espace de noms, peuvent être chacune dans son propre fichier.
 
 ## Aides bas niveau
 

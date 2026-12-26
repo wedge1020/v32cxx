@@ -1014,6 +1014,8 @@ static const char *mangle_operator_symbol(const char *name, const AstList *param
     return "op_unknown";
 }
 
+char *sema_param_signature(const AstList *params) { return param_signature_str(params); }
+
 static char *mangle(const char *class_name, const char *method_name, const AstList *params) {
     if (class_name == NULL && strcmp(method_name, "main") == 0) {
         /* Vircon32 requires an actual, unmangled `main` to exist (a

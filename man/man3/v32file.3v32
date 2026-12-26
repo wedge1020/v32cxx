@@ -1,4 +1,4 @@
-.TH V32FILE 3v32 "December 25, 2026" "v32c++ 20261225-dev" "v32c++ Library"
+.TH V32FILE 3v32 "December 26, 2026" "v32c++ 20261226-dev" "v32c++ Library"
 .SH NAME
 v32file \- C stdio files on the Vircon32 memory card
 .SH SYNOPSIS

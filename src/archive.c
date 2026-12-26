@@ -34,8 +34,16 @@ static void names_add(Names *s, const char *x) {
     s->v[s->n++] = strdup(x);
 }
 
+/* is `def` in the set? A C++ function is there with its parameters, `f(int)`, and is asked for as `f` */
+static int names_has_def(const Names *s, const char *def) {
+    size_t n = strcspn(def, "(");
+    for (int i = 0; i < s->n; i++) if (strncmp(s->v[i], def, n) == 0 && s->v[i][n] == '\0') return 1;
+    return 0;
+}
+
 /* what one translation unit defines and uses */
-typedef struct Unit { Names defs, refs; } Unit;
+typedef struct Unit { Names defs, refs, classes; } Unit;   /* classes (C++): what several files may define parts of:
+                                                            * a class by its methods, a name in namespaces */
 
 /* ---- running this program again to list symbols ----------------------------- */
 
@@ -83,6 +91,7 @@ static Unit *scan_files(const char *self, const char *const *fwd, int nfwd,
         if (cur < 0 || cur >= nfiles || line[0] == '\0' || line[1] != ' ') continue;
         if (line[0] == 'd') names_add(&u[cur].defs, line + 2);
         else if (line[0] == 'r') names_add(&u[cur].refs, line + 2);
+        else if (line[0] == 'c') names_add(&u[cur].classes, line + 2);
     }
     int status = pclose(p);
     if (status != 0 || cur < 0) {
@@ -133,6 +142,7 @@ int archive_make(const char *archive_path, const char *self, const char *const *
         fprintf(out, "member %ld %s\n", file_size(members[i]), rel);
         free(rel);
         for (int k = 0; k < u[i].defs.n; k++) fprintf(out, "d %s\n", u[i].defs.v[k]);
+        for (int k = 0; k < u[i].classes.n; k++) fprintf(out, "c %s\n", u[i].classes.v[k]);
         for (int k = 0; k < u[i].refs.n; k++) fprintf(out, "r %s\n", u[i].refs.v[k]);
     }
     free(dir);
@@ -189,6 +199,8 @@ static int load_lib(const char *path, Lib *lib) {
             names_add(&lib->m[lib->n - 1].u.defs, line + 2);
         } else if (lib->n > 0 && line[0] == 'r' && line[1] == ' ') {
             names_add(&lib->m[lib->n - 1].u.refs, line + 2);
+        } else if (lib->n > 0 && line[0] == 'c' && line[1] == ' ') {
+            names_add(&lib->m[lib->n - 1].u.classes, line + 2);
         }
     }
     free(dir);
@@ -211,7 +223,9 @@ int archive_select(const char *self, const char *const *fwd, int nfwd,
         for (int k = 0; k < u[i].defs.n; k++) names_add(&defined, u[i].defs.v[k]);
     for (int i = 0; i < *nin; i++)
         for (int k = 0; k < u[i].refs.n; k++)
-            if (!names_has(&defined, u[i].refs.v[k])) names_add(&needed, u[i].refs.v[k]);
+            if (!names_has(&defined, u[i].refs.v[k]) || names_has(&u[i].classes, u[i].refs.v[k])) names_add(&needed, u[i].refs.v[k]);
+    for (int i = 0; i < *nin; i++)          /* a class begun in the program can go on in the library */
+        for (int k = 0; k < u[i].classes.n; k++) names_add(&needed, u[i].classes.v[k]);
 
     /* a member that defines something needed is taken, and what it needs
      * in turn; round and round until nothing more is wanted */
@@ -223,13 +237,17 @@ int archive_select(const char *self, const char *const *fwd, int nfwd,
                 if (m->selected) continue;
                 int wanted = 0;
                 for (int k = 0; k < m->u.defs.n && !wanted; k++)
-                    if (names_has(&needed, m->u.defs.v[k]) && !names_has(&defined, m->u.defs.v[k])) wanted = 1;
+                    if (names_has_def(&needed, m->u.defs.v[k]) && !names_has(&defined, m->u.defs.v[k])) wanted = 1;
+                /* a class that is needed is needed whole: its methods may be in several files */
+                for (int k = 0; k < m->u.classes.n && !wanted; k++)
+                    if (names_has(&needed, m->u.classes.v[k])) wanted = 1;
                 if (!wanted) continue;
                 m->selected = 1;
                 changed = 1;
                 for (int k = 0; k < m->u.defs.n; k++) names_add(&defined, m->u.defs.v[k]);
                 for (int k = 0; k < m->u.refs.n; k++)
                     if (!names_has(&defined, m->u.refs.v[k])) names_add(&needed, m->u.refs.v[k]);
+                for (int k = 0; k < m->u.classes.n; k++) names_add(&needed, m->u.classes.v[k]);
             }
         }
     }

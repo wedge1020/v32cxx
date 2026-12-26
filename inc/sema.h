@@ -462,6 +462,9 @@ void sema_rename_namespace_vars(void);
  * resolved call and a silently-skipped one produce no other visible
  * difference, so this is the only way to positively confirm resolution
  * actually happened rather than just "didn't error". */
+/* the parameter types of a function as mangled names spell them (int_float_ptr; void for none); malloc'd */
+char *sema_param_signature(const AstList *params);
+
 void sema_dump(const AstNode *program);
 
 /* 1 when `type` names an enum (plain or namespace-qualified). Valid until

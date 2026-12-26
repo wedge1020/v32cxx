@@ -262,6 +262,10 @@ command line as well is fine (it is not taken twice).
 - The members are source, not object code, so they are read again at
   every link. `--list-symbols` (internal) is what `--mklib` and the link
   run, as a second copy of the program, to read the symbols of the files.
+- `v32c++` makes and links libraries of C++ files the same way. A class counts
+  as a whole: when the program needs it, every member that has some of its
+  methods is taken. Overloads of a function, and functions of a namespace, may
+  each be in a file of their own.
 
 ## Low-level helpers
 

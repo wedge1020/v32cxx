@@ -1,6 +1,18 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261226-dev
+
+- **Fix: several C++ files on one command line.** Two classes with methods of the same name in different files
+  (`Tile::draw()` in one, `Map::draw()` in another), and overloads of a function in different files, were refused with
+  `multiple definition of 'draw'`. A method is now told apart by its class, a function by its parameters; what is
+  really defined twice is still an error, and names the class (`src/link.c`).
+- **Fix: `--mklib` libraries of C++ files.** Methods, and what is defined in a namespace, were not in the index, so a
+  program using them did not link. The index has a new line, `c NAME`, for what several files may define parts of: a
+  class that is needed brings in every member with some of its methods, by way of base classes, member objects and
+  what methods return too. Remake libraries of C++ files with `--mklib`; those of C files stay as they were
+  (`src/link.c`, `src/archive.c`). Test: `tests/library223.sh`, `tests/223lib`. `docs/C_INPUT.md` (en, es, fr).
+
 ## 20261225-dev
 
 - `src/v32synth.c` (the copy shared by the v32 tools) has a new MIDI importer; nothing here uses it.

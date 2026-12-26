@@ -943,6 +943,7 @@ test: all | $(OUT_DIR)
 	@# 20261224: a destructor and a copy constructor declared in the class and defined in another file, a range-for
 	@# over a class iterator, `*this` in a member, a static local under -g (tests/222sep, CSCS2320 on v32c++)
 	sh tests/separate222.sh $(BIN)
+	sh tests/library223.sh $(BIN)
 	sh tests/buildopts.sh $(BIN)
 	@if [ -f tools/vircon32/bin/include/video.h ]; then \
 	    echo "209bad: a C program defining SDK functions, with --alloc=arena (needs the SDK headers)"; \

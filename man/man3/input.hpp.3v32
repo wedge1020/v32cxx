@@ -1,4 +1,4 @@
-.TH INPUT.HPP 3v32 "December 25, 2026" "v32c++ 20261225-dev" "v32c++ Library"
+.TH INPUT.HPP 3v32 "December 26, 2026" "v32c++ 20261226-dev" "v32c++ Library"
 .SH NAME
 v32/input.hpp \- C++ helpers for the Vircon32 gamepads
 .SH SYNOPSIS
