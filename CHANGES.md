@@ -12,6 +12,7 @@
   class that is needed brings in every member with some of its methods, by way of base classes, member objects and
   what methods return too. Remake libraries of C++ files with `--mklib`; those of C files stay as they were
   (`src/link.c`, `src/archive.c`). Test: `tests/library223.sh`, `tests/223lib`. `docs/C_INPUT.md` (en, es, fr).
+- `src/v32synth.c` (the copy shared by the v32 tools): its MIDI importer follows tempo changes; nothing here uses it.
 
 ## 20261225-dev
 
