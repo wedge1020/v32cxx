@@ -381,9 +381,20 @@ message(STATUS "SDK header fallback: ${V32CXX_SDK_PATH}")
 #   DEFINE THE INSTALL PROCESS
 # ----------------------------------------------------------------------------
 
-install(TARGETS v32cxx
-        RUNTIME DESTINATION "${V32CXX_INSTALL_BINDIR}"
-        COMPONENT binaries)
+# On Windows the DLLs the programs load from the toolchain (none when they are
+# linked -static) are installed beside them: cmake/V32WindowsRuntime.cmake.
+# CMake does not do this when cross-compiling (from Linux, say).
+if(WIN32 AND NOT CMAKE_CROSSCOMPILING)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/V32WindowsRuntime.cmake")
+    install(TARGETS v32cxx
+            RUNTIME_DEPENDENCIES ${V32_WINDOWS_RUNTIME_OPTIONS}
+            RUNTIME DESTINATION "${V32CXX_INSTALL_BINDIR}"
+            COMPONENT binaries)
+else()
+    install(TARGETS v32cxx
+            RUNTIME DESTINATION "${V32CXX_INSTALL_BINDIR}"
+            COMPONENT binaries)
+endif()
 install(PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/v32c${CMAKE_EXECUTABLE_SUFFIX}"
         DESTINATION "${V32CXX_INSTALL_BINDIR}"
         COMPONENT binaries)
