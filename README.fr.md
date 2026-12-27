@@ -22,8 +22,8 @@ différemment.
 > **État : fonctionnel.** Toute la chaîne — prétraitement, analyse syntaxique,
 > analyse sémantique, abaissement (*lowering*) et génération de code —
 > fonctionne de bout en bout et est vérifiée avec le compilateur, l'assembleur
-> et la console **réels** de Vircon32 (`make realcheck` : 241 programmes
-> compilés et assemblés, dont 172 s'auto-vérifient à l'exécution sur une
+> et la console **réels** de Vircon32 (`make realcheck` : 249 programmes
+> compilés et assemblés, dont 180 s'auto-vérifient à l'exécution sur une
 > console sans écran). Cinq démos d'une certaine taille (trois jeux en C++, un
 > portage de Rogue et un Spy vs Spy en C pur) se construisent avec lui. Voir les [Limitations
 > connues](#limitations-connues) pour un tableau honnête de ce qui manque.
@@ -667,7 +667,7 @@ flex et bison sont utilisés quand ils sont trouvés
 `inc/parser.h` et `src/lexer.c` déjà générés sont compilés tels quels, de sorte
 qu'une compilation simple n'a besoin que d'un compilateur C et de CMake 3.10+.
 Sous **Windows**, construisez avec MinGW-w64 (par exemple depuis un shell MSYS2
-MINGW64, `cmake -S . -B build -G "MinGW Makefiles"`) ; MSVC n'est pas pris en
+UCRT64, `cmake -S . -B build -G "MinGW Makefiles"`) ; MSVC n'est pas pris en
 charge (les sources utilisent `getopt_long` et `<unistd.h>`).
 `cpack --config build/CPackConfig.cmake` produit un `.tar.gz` (plus un `.deb` /
 `.rpm` là où `dpkg-deb` / `rpmbuild` sont disponibles), ou un `.zip` sous
@@ -713,8 +713,8 @@ d'une particularité du compilateur officiel) y est sauté.
 affiche le compilateur utilisé, **refuse un `bin/` sans `BUILD-INFO`**
 (construit par un ancien `build-tools.sh`) en demandant de le reconstruire, et
 avertit si la copie de ComputerSoftware a avancé depuis la construction. Il
-compile et assemble aujourd'hui 241 programmes (4 ne sont pas empaquetés : leurs
-ressources `#texture`/`#sound` ne sont pas dans `tests/`) et lance 172
+compile et assemble aujourd'hui 249 programmes (4 ne sont pas empaquetés : leurs
+ressources `#texture`/`#sound` ne sont pas dans `tests/`) et lance 180
 cartouches auto-vérifiantes, dont les constructions `--alloc=arena` et
 `--alloc=gc` de `tests/real_variants.txt` (`name source flags`, c'est-à-dire
 nom, source et options : ajoutez-y les variantes d'un échantillon qui alloue).

@@ -1051,8 +1051,10 @@ test: all | $(OUT_DIR)
 # REAL Vircon32 compiler/assembler/packer and boot every self-checking
 # sample (one that declares `int test_errors`) on a headless console.
 # Needs tools/vircon32/bin: run tools/vircon32/build-tools.sh once first.
-realcheck: test
+# The toolchain is built first: `make test` builds samples 98 and 201 only when its SDK headers are there.
+realcheck: all
 	@test -f tools/vircon32/bin/BUILD-INFO || { echo 'realcheck: no toolchain in tools/vircon32/bin -- building it'; sh tools/vircon32/build-tools.sh; }
+	$(MAKE) test
 	tools/vircon32/check.sh
 
 # realcheck-v32cc: the same, through v32cc instead of the stock compiler. Every test is transpiled with
@@ -1061,8 +1063,8 @@ realcheck: test
 # run in v32sim. Needs v32cc and v32as on PATH (or $$V32CC / $$V32AS). It leaves out/ holding the v32cc
 # outputs: run `make test` (or `make realcheck`) again afterwards for the stock ones.
 realcheck-v32cc: all
-	$(MAKE) test TBIN="$(TBIN) --target=v32cc" V32CC_CHECK=1
 	@test -f tools/vircon32/bin/BUILD-INFO || { echo 'realcheck-v32cc: no toolchain in tools/vircon32/bin -- building it'; sh tools/vircon32/build-tools.sh; }
+	$(MAKE) test TBIN="$(TBIN) --target=v32cc" V32CC_CHECK=1
 	V32_CHECK_COMPILER=v32cc tools/vircon32/check.sh
 
 # Show the version (from inc/v32cxx.h) and stamp it, with today's date,

@@ -1,6 +1,14 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261227-dev
+
+- **Fix: `make realcheck` and `make realcheck-v32cc` on a fresh tree.** They ran `make test` before building the stock toolchain
+  into `tools/vircon32/bin`, so samples 98 and 201 were skipped for want of the SDK headers and the check then failed with
+  "no cartridge built". The toolchain is built first now.
+- Docs: the README counts are the current ones (249 programs compiled and assembled, 180 self-checking cartridges), and the
+  Windows hint names MSYS2's UCRT64 shell, as MSYS2 is phasing out MINGW64 (all three languages).
+
 ## 20261226-dev
 
 - **Fix: several C++ files on one command line.** Two classes with methods of the same name in different files

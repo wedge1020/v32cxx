@@ -21,7 +21,7 @@ everything Vircon32's own C dialect does differently.
 > **Status: functional.** The whole  pipeline — preprocessing, parsing,
 > semantic analysis,  lowering and code  generation — works end  to end
 > and is  checked against the  **real** Vircon32 compiler,  assembler and
-> console (`make  realcheck`: 241  programs compiled  and assembled,  172 of
+> console (`make  realcheck`: 249  programs compiled  and assembled,  180 of
 > them self-checking  at run time  on a headless console).  Five sizeable
 > demos (three C++ games, a port of Rogue and a plain-C Spy vs Spy) build
 > with it. See [Known
@@ -624,7 +624,7 @@ flex  and bison  are  used  when found  (`-DV32CXX_REGENERATE_PARSER=OFF`
 skips    them);   otherwise    the   already-generated    `src/parser.c`,
 `inc/parser.h` and  `src/lexer.c` are  compiled as they  are, so  a plain
 build needs only a C compiler and CMake 3.10+. On **Windows**, build with
-MinGW-w64  (for example  from  an MSYS2  MINGW64 shell,  `cmake  -S .  -B
+MinGW-w64  (for example  from  an MSYS2  UCRT64 shell,  `cmake  -S .  -B
 build  -G "MinGW  Makefiles"`);  MSVC isn't  supported  (the sources  use
 `getopt_long` and `<unistd.h>`). `cpack --config build/CPackConfig.cmake`
 makes a `.tar.gz` (plus `.deb` / `.rpm` where `dpkg-deb` / `rpmbuild` are
@@ -667,8 +667,8 @@ if `v32as` is missing) before packing and booting it the same way.
 the compiler it uses, **refuses a `bin/` without `BUILD-INFO`** -- one built by an
 older `build-tools.sh` -- telling you to rebuild it, and warns when
 the ComputerSoftware checkout has moved since the build. Today it compiles and
-assembles 241 programs (4 are not packed: their `#texture`/`#sound` assets are not in
-`tests/`) and runs 172 self-checking cartridges, among them the `--alloc=arena` and
+assembles 249 programs (4 are not packed: their `#texture`/`#sound` assets are not in
+`tests/`) and runs 180 self-checking cartridges, among them the `--alloc=arena` and
 `--alloc=gc` builds listed in `tests/real_variants.txt` (`name source flags`: add a
 sample's variants there when it allocates). `tools/prune-release.sh [--apply]` is the
 release cleaner: a dry run by default, it lists (and with `--apply` removes, with

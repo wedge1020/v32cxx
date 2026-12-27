@@ -1,6 +1,6 @@
-#line 1 "src/lexer.c"
+#line 2 "src/lexer.c"
 
-#line 3 "src/lexer.c"
+#line 4 "src/lexer.c"
 
 #define  YY_INT_ALIGNED short int
 
@@ -1201,13 +1201,13 @@ static void register_cart_resource(CartResourceList *list, const char *name, con
     list->items[list->count].filename = strdup(filename);
     list->count++;
 }
-#line 1204 "src/lexer.c"
+#line 1205 "src/lexer.c"
 #line 139 "src/lexer.l"
     /* The scanner proper is yylex_raw(); yylex(), at the end of this
      * file, wraps it for what C input needs. */
 
 #define YY_NO_INPUT 1
-#line 1210 "src/lexer.c"
+#line 1211 "src/lexer.c"
 
 #define INITIAL 0
 #define ATTR_WAIT 1
@@ -1436,7 +1436,7 @@ YY_DECL
 #line 149 "src/lexer.l"
 
 
-#line 1439 "src/lexer.c"
+#line 1440 "src/lexer.c"
 
 	while ( /*CONSTCOND*/1 )		/* loops until end-of-file is reached */
 		{
@@ -2102,7 +2102,7 @@ YY_LINENO_REWIND_TO(yy_cp - 1);
 (yy_c_buf_p) = yy_cp -= 1;
 YY_DO_BEFORE_ACTION; /* set up yytext again */
 YY_RULE_SETUP
-#line 415 "src/lexer.l"
+#line 416 "src/lexer.l"
 {
     g_last_ident_sym = NULL;
     yylval.ival = (strstr(yytext, "unsigned") != NULL);   /* the type remembers it: see AstNode.is_unsigned */
@@ -2123,7 +2123,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 86:
 YY_RULE_SETUP
-#line 433 "src/lexer.l"
+#line 434 "src/lexer.l"
 {
     /* Arm (or clear) the qualifier context for the *next* token, using
      * whatever symbol the previous identifier-like token resolved to.
@@ -2136,112 +2136,112 @@ YY_RULE_SETUP
 	YY_BREAK
 case 87:
 YY_RULE_SETUP
-#line 443 "src/lexer.l"
+#line 444 "src/lexer.l"
 { g_last_ident_sym = NULL; return ARROW; }
 	YY_BREAK
 case 88:
 YY_RULE_SETUP
-#line 444 "src/lexer.l"
+#line 445 "src/lexer.l"
 { g_last_ident_sym = NULL; return EQ; }
 	YY_BREAK
 case 89:
 YY_RULE_SETUP
-#line 445 "src/lexer.l"
+#line 446 "src/lexer.l"
 { g_last_ident_sym = NULL; return NE; }
 	YY_BREAK
 case 90:
 YY_RULE_SETUP
-#line 446 "src/lexer.l"
+#line 447 "src/lexer.l"
 { g_last_ident_sym = NULL; return LE; }
 	YY_BREAK
 case 91:
 YY_RULE_SETUP
-#line 447 "src/lexer.l"
+#line 448 "src/lexer.l"
 { g_last_ident_sym = NULL; return GE; }
 	YY_BREAK
 case 92:
 YY_RULE_SETUP
-#line 448 "src/lexer.l"
+#line 449 "src/lexer.l"
 { g_last_ident_sym = NULL; return ANDAND; }
 	YY_BREAK
 case 93:
 YY_RULE_SETUP
-#line 449 "src/lexer.l"
+#line 450 "src/lexer.l"
 { g_last_ident_sym = NULL; return OROR; }
 	YY_BREAK
 case 94:
 YY_RULE_SETUP
-#line 450 "src/lexer.l"
+#line 451 "src/lexer.l"
 { g_last_ident_sym = NULL; return PLUSEQ; }
 	YY_BREAK
 case 95:
 YY_RULE_SETUP
-#line 451 "src/lexer.l"
+#line 452 "src/lexer.l"
 { g_last_ident_sym = NULL; return MINUSEQ; }
 	YY_BREAK
 case 96:
 YY_RULE_SETUP
-#line 452 "src/lexer.l"
+#line 453 "src/lexer.l"
 { g_last_ident_sym = NULL; return STAREQ; }
 	YY_BREAK
 case 97:
 YY_RULE_SETUP
-#line 453 "src/lexer.l"
+#line 454 "src/lexer.l"
 { g_last_ident_sym = NULL; return SLASHEQ; }
 	YY_BREAK
 case 98:
 YY_RULE_SETUP
-#line 454 "src/lexer.l"
+#line 455 "src/lexer.l"
 { g_last_ident_sym = NULL; return INC; }
 	YY_BREAK
 case 99:
 YY_RULE_SETUP
-#line 455 "src/lexer.l"
+#line 456 "src/lexer.l"
 { g_last_ident_sym = NULL; return DEC; }
 	YY_BREAK
 case 100:
 YY_RULE_SETUP
-#line 456 "src/lexer.l"
+#line 457 "src/lexer.l"
 { g_last_ident_sym = NULL; return SHLEQ; }
 	YY_BREAK
 case 101:
 YY_RULE_SETUP
-#line 457 "src/lexer.l"
+#line 458 "src/lexer.l"
 { g_last_ident_sym = NULL; return SHREQ; }
 	YY_BREAK
 case 102:
 YY_RULE_SETUP
-#line 458 "src/lexer.l"
+#line 459 "src/lexer.l"
 { g_last_ident_sym = NULL; return SHL; }
 	YY_BREAK
 case 103:
 YY_RULE_SETUP
-#line 459 "src/lexer.l"
+#line 460 "src/lexer.l"
 { g_last_ident_sym = NULL; return SHR; }
 	YY_BREAK
 case 104:
 YY_RULE_SETUP
-#line 460 "src/lexer.l"
+#line 461 "src/lexer.l"
 { g_last_ident_sym = NULL; return ANDEQ; }
 	YY_BREAK
 case 105:
 YY_RULE_SETUP
-#line 461 "src/lexer.l"
+#line 462 "src/lexer.l"
 { g_last_ident_sym = NULL; return OREQ; }
 	YY_BREAK
 case 106:
 YY_RULE_SETUP
-#line 462 "src/lexer.l"
+#line 463 "src/lexer.l"
 { g_last_ident_sym = NULL; return XOREQ; }
 	YY_BREAK
 case 107:
 YY_RULE_SETUP
-#line 463 "src/lexer.l"
+#line 464 "src/lexer.l"
 { g_last_ident_sym = NULL; return MODEQ; }
 	YY_BREAK
 case 108:
 YY_RULE_SETUP
-#line 465 "src/lexer.l"
+#line 466 "src/lexer.l"
 {
     /* std::array<T, N> -- the transpiler's own generic (generic.h). Only
      * the type-argument list after it is special; see type_spec. */
@@ -2251,7 +2251,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 109:
 YY_RULE_SETUP
-#line 472 "src/lexer.l"
+#line 473 "src/lexer.l"
 {
     /* std::vector<T> -- see STD_ARRAY just above. */
     g_last_ident_sym = NULL;
@@ -2263,7 +2263,7 @@ case 110:
 (yy_c_buf_p) = yy_cp = yy_bp + 6;
 YY_DO_BEFORE_ACTION; /* set up yytext again */
 YY_RULE_SETUP
-#line 478 "src/lexer.l"
+#line 479 "src/lexer.l"
 {
     /* A bare `vector<`: same conditions as a bare `array<` below. */
     Symbol *sym = symtab_lookup_qualified(g_symtab, yytext);
@@ -2281,7 +2281,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 111:
 YY_RULE_SETUP
-#line 493 "src/lexer.l"
+#line 494 "src/lexer.l"
 {
     /* `auto x = expr;` -- a type name as far as the grammar goes; sema
      * replaces it with the type of the initializer (deduce_auto). */
@@ -2296,7 +2296,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 112:
 YY_RULE_SETUP
-#line 505 "src/lexer.l"
+#line 506 "src/lexer.l"
 {
     /* std::string::npos: positions are int here, and "no position" is -1
      * (see lib/string). */
@@ -2309,7 +2309,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 113:
 YY_RULE_SETUP
-#line 515 "src/lexer.l"
+#line 516 "src/lexer.l"
 {
     /* `using std::string;` -- treated as `using namespace std;`: every
      * name in std becomes visible, not just the one named. */
@@ -2319,7 +2319,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 114:
 YY_RULE_SETUP
-#line 522 "src/lexer.l"
+#line 523 "src/lexer.l"
 {
     /* Lets `array<T, N>` be written without the std:: prefix. Nothing
      * else lives in std here, so the directive has no other effect. */
@@ -2332,7 +2332,7 @@ case 115:
 (yy_c_buf_p) = yy_cp = yy_bp + 5;
 YY_DO_BEFORE_ACTION; /* set up yytext again */
 YY_RULE_SETUP
-#line 529 "src/lexer.l"
+#line 530 "src/lexer.l"
 {
     /* A bare `array<`: the generic, but only after `#include <array>`
      * and `using namespace std;`, and only if the program has not
@@ -2353,7 +2353,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 116:
 YY_RULE_SETUP
-#line 547 "src/lexer.l"
+#line 548 "src/lexer.l"
 {
     /* The core of the lexer hack: classify this identifier by consulting
      * the symbol table *right now*, using the qualifier context armed by
@@ -2377,12 +2377,12 @@ YY_RULE_SETUP
 }
 	YY_BREAK
 case 117:
-#line 570 "src/lexer.l"
-case 118:
 #line 571 "src/lexer.l"
+case 118:
+#line 572 "src/lexer.l"
 case 119:
 YY_RULE_SETUP
-#line 571 "src/lexer.l"
+#line 572 "src/lexer.l"
 {
     /* Every C float spelling: 3.9, 3., .5, 1e3, 1.5e-3, 2E+2, and any of
      * them with an f suffix. (Only `digits . digits` used to match, so 1e3,
@@ -2405,7 +2405,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 120:
 YY_RULE_SETUP
-#line 591 "src/lexer.l"
+#line 592 "src/lexer.l"
 {
     /* Hex literal -- 0x1F, 0XFF. strtol() with an explicit base of 16
      * already knows to accept (and skip over) a leading "0x"/"0X"
@@ -2423,7 +2423,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 121:
 YY_RULE_SETUP
-#line 606 "src/lexer.l"
+#line 607 "src/lexer.l"
 {
     /* Binary literal -- 0b1010, 0B11110000. NOT part of every C++
      * standard -- added in C++14; earlier standards have no binary-
@@ -2446,7 +2446,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 122:
 YY_RULE_SETUP
-#line 626 "src/lexer.l"
+#line 627 "src/lexer.l"
 {
     /* Octal literal -- 013 (=11 decimal), 0777. Real C++'s own
      * "leading zero means octal" rule -- listed BEFORE the plain
@@ -2477,7 +2477,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 123:
 YY_RULE_SETUP
-#line 654 "src/lexer.l"
+#line 655 "src/lexer.l"
 {
     /* Suffix (u/U, l/L, and any combination -- ul, LL, ...) matched and
      * simply ignored, the exact same "atoi/atof/strtol already stops at
@@ -2499,7 +2499,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 124:
 YY_RULE_SETUP
-#line 673 "src/lexer.l"
+#line 674 "src/lexer.l"
 {
     /* SIMPLIFICATION: escape sequences inside the string are kept as
      * literal backslash-letter pairs rather than being decoded (\n stays
@@ -2518,7 +2518,7 @@ YY_RULE_SETUP
 case 125:
 /* rule 125 can match eol */
 YY_RULE_SETUP
-#line 688 "src/lexer.l"
+#line 689 "src/lexer.l"
 {
     g_last_ident_sym = NULL;
     if (yytext[1] == '\\') {
@@ -2533,7 +2533,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 126:
 YY_RULE_SETUP
-#line 700 "src/lexer.l"
+#line 701 "src/lexer.l"
 {
     /* Single-character tokens: operators/punctuation not covered above
      * ('+','-','*','/','%','<','>','=','!','&','|','~','(',')','{','}',
@@ -2545,10 +2545,10 @@ YY_RULE_SETUP
 	YY_BREAK
 case 127:
 YY_RULE_SETUP
-#line 709 "src/lexer.l"
+#line 710 "src/lexer.l"
 ECHO;
 	YY_BREAK
-#line 2550 "src/lexer.c"
+#line 2552 "src/lexer.c"
 			case YY_STATE_EOF(INITIAL):
 			case YY_STATE_EOF(ATTR_WAIT):
 				yyterminate();
@@ -3493,7 +3493,7 @@ void yyfree (void * ptr )
 
 #define YYTABLES_NAME "yytables"
 
-#line 709 "src/lexer.l"
+#line 710 "src/lexer.l"
 
 
 /* ---- yylex: the scanner the parser calls -----------------------------------
