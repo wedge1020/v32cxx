@@ -3938,6 +3938,7 @@ static void emit_cart_hint_defines(FILE *out) {
         const TilemapHint *m = prescan_tilemap(i);
         fprintf(out, "#tilemap %s \"%s\"", m->name, m->ref);
         if (m->layer != NULL) fprintf(out, " \"%s\"", m->layer);
+        if (m->vmap) fprintf(out, " %d %d", m->width, m->height);
         fputc('\n', out);
     }
 }

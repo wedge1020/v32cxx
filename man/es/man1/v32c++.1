@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "27 de diciembre de 2026" "v32c++ 20261227-dev" "Comandos de usuario"
+.TH V32C++ 1 "29 de diciembre de 2026" "v32c++ 20261229-dev" "Comandos de usuario"
 .SH NOMBRE
 v32c++, v32c \- transpila un subconjunto de C++ (o C) a C de Vircon32
 .SH SINOPSIS
@@ -1578,6 +1578,13 @@ se escriben en el C generado. En un programa de varios archivos, escriba la lín
 que use el mapa, o en un
 .I .hpp
 que incluyan. No se leen mapas infinitos.
+Un mapa ya convertido (solo los números de tile) se nombra igual, seguido de su tamaño en tiles, en números enteros escritos tal cual:
+.PP
+.BI "#tilemap " NOMBRE " \(dqground.vmap\(dq " "ANCHO [ALTO]"
+.PP
+El archivo no dice lo ancho que es el mapa, y no hay constantes
+.BR _TILE_ .
+Para v32cc hace falta v32cc 20261229\-dev o posterior.
 .PP
 .BI "#tone " NOMBRE " \(dq" archivo.tone \(dq
 lee un archivo de V32SYNTH (instrumentos, canciones y efectos de sonido en MML) y

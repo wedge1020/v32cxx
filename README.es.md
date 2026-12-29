@@ -912,6 +912,22 @@ oficial los números se escriben en el C generado como una tabla en ROM. En un p
 en cada `.cpp` que use el mapa, o en un `.hpp` que incluyan (en un `.h`, que pasa sin tocar, no se leen las indicaciones).
 Dos líneas `#tilemap` con el mismo nombre deben nombrar el mismo archivo y la misma capa.
 
+Un mapa ya convertido a `.vmap` (`tiled2vircon`, o `MEDIAtoVIRCON map.tmx`) se nombra igual, seguido de su tamaño en
+tiles, porque el archivo solo tiene los números de tile:
+
+```cpp
+#tilemap Ground "ground.vmap" 40 30     // 40 x 30 tiles
+#tilemap Sky "sky.vmap" 40              // 40 de ancho; el alto se calcula
+```
+
+El ancho hace falta; el alto, si se da, se comprueba. Los dos son números enteros escritos tal cual, no macros. Escribe los
+dos: un ancho equivocado que divida el número de tiles da un mapa torcido sin que se note. No hay `NOMBRE_TILE_WIDTH` ni
+`NOMBRE_TILE_HEIGHT`. Un número menor que 0 se queda como está. Falta de ancho, un tamaño que los tiles no llenan y un
+archivo que no es un `.vmap` (vacío, o sin 4 bytes por tile) son errores. `tiled2vircon` escribe 0 por un tile volteado en
+horizontal; las versiones hasta la v26.11.05 además escriben un archivo dañado a partir de un mapa cuyo formato de capa de
+tiles es Base64 (usa CSV, o `MEDIAtoVIRCON`). Para v32cc un `.vmap` necesita v32cc 20261229-dev o posterior. Si tienes el
+`.tmx`, es más sencillo nombrar ese.
+
 ### Scripts de compilación
 
 Siempre que se escribe el XML, v32c++ escribe también `Make.sh` (bash) y

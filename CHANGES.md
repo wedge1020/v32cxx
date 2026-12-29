@@ -1,6 +1,16 @@
 <!-- {% raw %} -->
 # v32c++ changes
 
+## 20261229-dev
+
+- **`#tilemap NAME "ground.vmap" WIDTH [HEIGHT]`**: the directive now takes a `.vmap`, the converted map that
+  `tiled2vircon` and `MEDIAtoVIRCON` write. The file holds only the tile numbers, so the width in tiles goes after it;
+  the height is worked out, or checked if given. Used like a map from a `.tmx`, without `NAME_TILE_WIDTH` and
+  `NAME_TILE_HEIGHT`. `-MD` lists the file. For v32cc the line is passed on with both numbers: that needs v32cc
+  20261229-dev or later.
+- `src/tmx.c` / `inc/tmx.h` (the reader shared by the v32 tools) read `.vmap` files.
+- Tests: `tests/tilemap.sh`, `tests/221sample.cpp`.
+
 ## 20261227-dev
 
 - **Fix: `make realcheck` and `make realcheck-v32cc` on a fresh tree.** They ran `make test` before building the stock toolchain

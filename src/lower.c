@@ -2,6 +2,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 #include <stdarg.h>
 #include "lower.h"
@@ -10110,7 +10111,8 @@ static int rom_element_text(const AstNode *e, char *buf, size_t cap) {
     }
     (void)neg;
     if (ast_fold_int(e, NULL, &v)) {
-        snprintf(buf, cap, "integer %d", v);
+        if (v == INT_MIN) snprintf(buf, cap, "integer 0x80000000");     /* the stock assembler refuses the decimal */
+        else snprintf(buf, cap, "integer %d", v);
         return 1;
     }
     return 0;

@@ -925,6 +925,23 @@ officiel les nombres sont écrits dans le C généré sous forme de table en ROM
 écrivez la ligne dans chaque `.cpp` qui utilise la carte, ou dans un `.hpp` qu'ils incluent (un `.h`, transmis tel quel,
 n'est pas lu pour les indications). Deux lignes `#tilemap` de même nom doivent désigner le même fichier et le même calque.
 
+Une carte déjà convertie en `.vmap` (`tiled2vircon`, ou `MEDIAtoVIRCON map.tmx`) se nomme de la même façon, suivie de sa
+taille en tuiles, car le fichier ne contient que les numéros de tuile :
+
+```cpp
+#tilemap Ground "ground.vmap" 40 30     // 40 x 30 tuiles
+#tilemap Sky "sky.vmap" 40              // 40 de large ; la hauteur est calculée
+```
+
+La largeur est nécessaire ; la hauteur, si elle est donnée, est vérifiée. Les deux sont des nombres entiers écrits tels
+quels, pas des macros. Donnez les deux : une largeur fausse qui divise le nombre de tuiles donne une carte décalée sans que
+cela se voie. Il n'y a ni `NOM_TILE_WIDTH` ni `NOM_TILE_HEIGHT`. Un nombre inférieur à 0 reste tel quel. Une largeur
+absente, une taille que les tuiles ne remplissent pas et un fichier qui n'est pas un `.vmap` (vide, ou pas 4 octets par
+tuile) sont des erreurs. `tiled2vircon` écrit 0 pour une tuile retournée horizontalement ; les versions jusqu'à la
+v26.11.05 écrivent aussi un fichier abîmé à partir d'une carte dont le format de calque de tuiles est Base64 (utilisez CSV,
+ou `MEDIAtoVIRCON`). Pour v32cc un `.vmap` demande v32cc 20261229-dev ou plus récent. Si vous avez le `.tmx`, il est plus
+simple de nommer celui-là.
+
 ### Scripts de compilation
 
 Chaque fois que le XML est écrit, v32c++ écrit aussi `Make.sh` (bash) et

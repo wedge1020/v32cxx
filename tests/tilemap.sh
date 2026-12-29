@@ -1,5 +1,5 @@
 #!/bin/sh
-# #tilemap NAME "level.tmx" ["Layer"].  usage  tests/tilemap.sh <v32c++ binary> [v32cc]
+# #tilemap NAME "level.tmx" ["Layer"], and "ground.vmap" WIDTH [HEIGHT].  usage  tests/tilemap.sh <v32c++ binary> [v32cc]
 #   for the stock compiler the map is a ROM table, for v32cc the line is passed on with the path from the output;
 #   two linked files share one map, C input and --target=standard take it, -MD lists the .tmx, errors name the
 #   hint's line; with v32cc, both outputs compile.
@@ -62,7 +62,49 @@ bad "cart hint name 'M' is already used" '#tilemap M "../maps/level.tmx"' '#text
 printf 'not a map\n' > maps/bad.tmx
 bad 'e.cpp:1: error: #tilemap M: ' '#tilemap M "../maps/bad.tmx"'
 
+# .vmap: little-endian words, no size: 1 0 -1 5(flipped vertically) / 7 8 9 10
+printf '\001\000\000\000\000\000\000\000\377\377\377\377\005\000\000\100\007\000\000\000\010\000\000\000\011\000\000\000\012\000\000\000' > maps/g.vmap
+cp maps/g.vmap maps/h.VMap
+cat > src/v.cpp <<'SRC'
+#tilemap G "../maps/g.vmap" 4       // height worked out
+#tilemap G "../maps/g.vmap" 4 2
+#tilemap H "../maps/h.VMap" 2 4     /* given */
+#if G_WIDTH != 4 || G_HEIGHT != 2 || H_WIDTH != 2 || H_HEIGHT != 4
+#error size
+#endif
+#ifdef G_TILE_WIDTH
+#error tile width
+#endif
+#ifdef G_TILE_HEIGHT
+#error tile height
+#endif
+void main() { int s = G[1][G_WIDTH - 1] + H[3][1]; }
+SRC
+"$bin" --no-build-scripts -x -MD -o out/g.c src/v.cpp >out.txt 2>&1 || fail ".vmap: $(cat out.txt)"
+grep -q 'flip marks dropped; 1 tiles \[-Wtilemap\]' out.txt || fail ".vmap: no warning about the flipped tile: $(cat out.txt)"
+for n in '-1' '5' '10'; do grep -q "\"integer $n\"" out/g.c || fail ".vmap: no tile $n in the ROM table"; done
+grep -q 'g.vmap' out/g.d && grep -q 'h.VMap' out/g.d || fail "-MD does not list the .vmap"
+"$bin" --no-build-scripts -x --target=v32cc -o out/gv.c src/v.cpp >out.txt 2>&1 || fail ".vmap, --target=v32cc: $(cat out.txt)"
+grep -q '^#tilemap G "../maps/g.vmap" 4 2$' out/gv.c || fail "v32cc: the size is lost: $(grep tilemap out/gv.c)"
+grep -q '^#tilemap H "../maps/h.VMap" 2 4$' out/gv.c || fail "v32cc: the size is lost: $(grep tilemap out/gv.c)"
+"$bin" --target=standard -o out/gs.c src/v.cpp -c >out.txt 2>&1 || fail ".vmap, --target=standard: $(cat out.txt)"
+grep -q 'G\[2\]\[4\] = {{1, 0, (-1), 5}, {7, 8, 9, 10}}' out/gs.c || fail "standard: the .vmap array: $(grep 'G\[2' out/gs.c)"
+
+bad 'e.cpp:1: error: #tilemap M: .*how wide.*has 8 tiles' '#tilemap M "../maps/g.vmap"'
+bad 'e.cpp:1: error: #tilemap M: .*has 8 tiles, not rows of 3' '#tilemap M "../maps/g.vmap" 3'
+bad 'e.cpp:1: error: #tilemap M: .*has 8 tiles, not 4 x 3' '#tilemap M "../maps/g.vmap" 4 3'
+bad 'e.cpp:2: error: #tilemap M is already another file or size' '#tilemap M "../maps/g.vmap" 4' '#tilemap M "../maps/g.vmap" 2'
+bad 'e.cpp:1: error: #tilemap: after a .vmap goes the size' '#tilemap M "../maps/g.vmap" "ground"'
+bad 'e.cpp:2: error: #tilemap: after a .vmap goes the size' '#define W 4' '#tilemap M "../maps/g.vmap" W'
+: > maps/empty.vmap
+bad 'e.cpp:1: error: #tilemap M: .*is not a .vmap' '#tilemap M "../maps/empty.vmap" 4'
+printf '12345' > maps/odd.vmap
+bad 'e.cpp:1: error: #tilemap M: .*is not a .vmap' '#tilemap M "../maps/odd.vmap" 1'
+bad 'e.cpp:1: error: #tilemap M: cannot find "../maps/none.vmap"' '#tilemap M "../maps/none.vmap" 4'
+
 if [ -n "$cc" ]; then
+    "$cc" -S --target-compat=v32cxx out/gv.c -o out/gv.asm >out.txt 2>&1 || fail "v32cc on --target=v32cc output (.vmap): $(cat out.txt)"
+    "$cc" --stock-mode -S out/g.c -o out/gs.asm >out.txt 2>&1 || fail "v32cc --stock-mode on the stock output (.vmap): $(cat out.txt)"
     "$cc" -S --target-compat=v32cxx out/v.c -o out/v.asm >out.txt 2>&1 || fail "v32cc on --target=v32cc output: $(cat out.txt)"
     "$cc" --stock-mode -S out/a.c -o out/s.asm >out.txt 2>&1 || fail "v32cc --stock-mode on the stock output: $(cat out.txt)"
 fi

@@ -1,4 +1,4 @@
-.TH V32C++ 1 "December 27, 2026" "v32c++ 20261227-dev" "User Commands"
+.TH V32C++ 1 "December 29, 2026" "v32c++ 20261229-dev" "User Commands"
 .SH NAME
 v32c++, v32c \- transpile a subset of C/C++ to Vircon32 C
 .SH SYNOPSIS
@@ -1556,6 +1556,13 @@ numbers are written into the generated C. In a program of several files, write t
 that uses the map, or in a
 .I .hpp
 they include. Infinite maps are not read.
+A converted map (tile numbers only) goes in the same way, with its size in tiles after it, as plain whole numbers:
+.PP
+.BI "#tilemap " NAME " \(dqground.vmap\(dq " "WIDTH [HEIGHT]"
+.PP
+The file does not say how wide the map is, and there are no
+.B _TILE_
+constants. For v32cc it needs v32cc 20261229\-dev or later.
 .PP
 .BI "#tone " NAME " \(dq" file.tone \(dq
 reads a V32SYNTH file (instruments, songs and sound effects in MML) and

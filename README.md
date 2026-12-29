@@ -878,6 +878,21 @@ numbers are written into the generated C as a ROM table. In a program of several
 uses the map, or in a `.hpp` they include (a pass-through `.h` is not read for hints). Two `#tilemap` lines with one name
 must name the same file and layer.
 
+A map already converted to a `.vmap` (`tiled2vircon`, or `MEDIAtoVIRCON map.tmx`) goes in the same way, with its size in
+tiles after it, since the file holds only the tile numbers:
+
+```cpp
+#tilemap Ground "ground.vmap" 40 30     // 40 x 30 tiles
+#tilemap Sky "sky.vmap" 40              // 40 wide; the height is worked out
+```
+
+The width is needed, the height is checked if given; both are plain whole numbers, not macros. Give both: a wrong width
+that happens to divide the number of tiles gives a skewed map unnoticed. There is no `NAME_TILE_WIDTH` or
+`NAME_TILE_HEIGHT`. A number below 0 stays as it is. A missing width, a size the tiles do not fill and a file that is no
+`.vmap` (empty, or not 4 bytes per tile) are errors. `tiled2vircon` writes 0 for a tile flipped horizontally; releases up
+to v26.11.05 also write a broken file from a map whose Tile Layer Format is Base64 (use CSV there, or `MEDIAtoVIRCON`).
+For v32cc a `.vmap` needs v32cc 20261229-dev or later. If you have the `.tmx`, naming that is simpler.
+
 ### Build scripts
 
 Whenever  the  XML  is  written,  v32c++  also  writes  `Make.sh`  (bash)

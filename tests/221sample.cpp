@@ -6,6 +6,7 @@
 #tilemap MAP    "maps/level.tmx"
 #tilemap WALLS  "maps/level.tmx" "walls"    // a named layer
 #tilemap PACKED "maps/level64.tmx"
+#tilemap CONV   "maps/level.vmap" 4        // converted: the width is given; one flip mark, dropped
 
 int test_errors = -1;
 
@@ -45,6 +46,7 @@ void main() {
     cells[MAP_WIDTH * MAP_HEIGHT - 1] = MAP[2][x];
     const int *corner = &MAP[2][x];
     if (cells[14] != 14 || *corner != 14 || MAP[1][0] != 5) errors++;
+    if (CONV_WIDTH != 4 || CONV_HEIGHT != 2 || CONV[0][2] != -1 || CONV[0][3] != 5 || CONV[1][3] != 10) errors++;
     int text[20];
     itoa(a.sum, text, 10);
     print_at(0, 0, text);

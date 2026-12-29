@@ -1,6 +1,7 @@
 #include "warn.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
@@ -1431,12 +1432,12 @@ done:
     return rc;
 }
 
-/* ---- `#tilemap NAME "level.tmx" ["Layer"]` ---------------------------------
+/* ---- `#tilemap NAME "level.tmx" ["Layer"]`, `#tilemap NAME "ground.vmap" WIDTH [HEIGHT]` ----
  *
  * v32cc's directive.  The map is read at its line (errors are reported there); at the end of the
  * pre-scan the declarations of every map go AHEAD of the program's text, so that NAME is a global name
  * wherever the hint was written, as a #texture's is:
- *   #define NAME_WIDTH w              (and _HEIGHT, _TILE_WIDTH, _TILE_HEIGHT)
+ *   #define NAME_WIDTH w              (and _HEIGHT, _TILE_WIDTH, _TILE_HEIGHT; not the last two for a .vmap)
  *   const int NAME[h][w] = {{...}, ...};
  * The same line again (another file of the program) is one map.  For v32cc the array is not printed
  * (codegen.c writes a #tilemap line); for the stock compiler lower.c puts it in ROM. */
@@ -1470,9 +1471,11 @@ static int tilemap_size(const TmxLayer *m, int k) {
     return k == 0 ? m->width : k == 1 ? m->height : k == 2 ? m->tile_width : m->tile_height;
 }
 
+static int tilemap_sizes(const Tilemap *t) { return t->pub.vmap ? 2 : 4; }    /* a .vmap does not say a tile's */
+
 /* the sizes, for this file's own #if */
 static int tilemap_macros(const Tilemap *t) {
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < tilemap_sizes(t); k++) {
         char spec[300];
         snprintf(spec, sizeof spec, "%s_%s=%d", t->pub.name, g_tilemap_suffix[k], tilemap_size(&t->map, k));
         if (macro_define_cmdline(spec) == NULL) return -1;
@@ -1489,7 +1492,21 @@ static int tilemap_directive(const char *rest, const char *path, int lineno, cha
     while (*p == ' ' || *p == '\t') p++;
     const char *f0 = p + 1, *f1 = *p == '"' ? strchr(f0, '"') : NULL;
     const char *l0 = NULL, *l1 = NULL;
+    int vmap = 0, width = 0, height = 0;
     if (f1 != NULL) {
+        char *f = compat_strndup(f0, (size_t)(f1 - f0));
+        vmap = vmap_named(f);
+        free(f);
+    }
+    if (vmap) {
+        const char *e = vmap_size(f1 + 1, &width, &height);
+        if (e == NULL || !(*e == '\0' || *e == '\n' || (*e == '/' && (e[1] == '/' || e[1] == '*')))) {
+            fprintf(stderr, "%s:%d: error: #tilemap: after a .vmap goes the size of the map in tiles, as one or two whole "
+                            "numbers above 0: #tilemap NAME \"ground.vmap\" WIDTH [HEIGHT]\n", path, lineno);
+            return -1;
+        }
+        p = e;
+    } else if (f1 != NULL) {
         p = f1 + 1;
         while (*p == ' ' || *p == '\t') p++;
         if (*p == '"' && (l1 = strchr(p + 1, '"')) != NULL) {
@@ -1520,9 +1537,10 @@ static int tilemap_directive(const char *rest, const char *path, int lineno, cha
         const TilemapHint *h = &g_tilemaps[i].pub;
         if (strcmp(h->name, name) != 0) continue;
         if (strcmp(h->canon, canon) != 0 || (h->layer == NULL) != (layer == NULL) ||
-            (layer != NULL && strcmp(h->layer, layer) != 0)) {
-            fprintf(stderr, "%s:%d: error: #tilemap %s is already another file or layer (at %s:%d)\n",
-                    path, lineno, name, g_tilemaps[i].file, g_tilemaps[i].line);
+            (layer != NULL && strcmp(h->layer, layer) != 0) ||
+            (vmap && (h->width != width || (height != 0 && h->height != height)))) {
+            fprintf(stderr, "%s:%d: error: #tilemap %s is already another file or %s (at %s:%d)\n",
+                    path, lineno, name, vmap ? "size" : "layer", g_tilemaps[i].file, g_tilemaps[i].line);
             goto done;
         }
         rc = tilemap_macros(&g_tilemaps[i]);
@@ -1533,7 +1551,8 @@ static int tilemap_directive(const char *rest, const char *path, int lineno, cha
         Tilemap t;
         memset(&t, 0, sizeof t);
         dep_add(found);
-        if (tmx_read(found, layer, &t.map, err, sizeof err) != 0) {
+        if ((vmap ? vmap_read(found, width, height, &t.map, err, sizeof err)
+                  : tmx_read(found, layer, &t.map, err, sizeof err)) != 0) {
             fprintf(stderr, "%s:%d: error: #tilemap %s: %s\n", path, lineno, name, err);
             goto done;
         }
@@ -1544,6 +1563,7 @@ static int tilemap_directive(const char *rest, const char *path, int lineno, cha
         t.pub.found = strdup(found);
         t.pub.canon = strdup(canon);
         t.pub.layer = layer != NULL ? strdup(layer) : NULL;
+        t.pub.vmap = vmap;
         t.pub.width = t.map.width;
         t.pub.height = t.map.height;
         t.file = prescan_intern_filename(path);
@@ -1571,7 +1591,7 @@ static FILE *tilemap_prelude(FILE *body) {
     }
     for (int i = 0; i < g_tilemap_count; i++) {
         const Tilemap *t = &g_tilemaps[i];
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < tilemap_sizes(t); k++) {
             emit_marker(out, t->line, t->file);
             fprintf(out, "#define %s_%s %d\n", t->pub.name, g_tilemap_suffix[k], tilemap_size(&t->map, k));
         }
@@ -1580,8 +1600,12 @@ static FILE *tilemap_prelude(FILE *body) {
                 t->map.height, t->map.width);
         for (int y = 0; y < t->map.height; y++) {
             fputs(y ? ",{" : "{", out);
-            for (int x = 0; x < t->map.width; x++)
-                fprintf(out, "%s%u", x ? "," : "", t->map.tiles[(size_t)y * t->map.width + x]);
+            for (int x = 0; x < t->map.width; x++) {
+                int tile = (int)t->map.tiles[(size_t)y * t->map.width + x];
+                if (x) fputc(',', out);
+                if (tile == INT_MIN) fputs("-2147483647-1", out);
+                else fprintf(out, "%d", tile);
+            }
             fputc('}', out);
         }
         fputs("};\n", out);

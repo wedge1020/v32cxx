@@ -114,12 +114,12 @@ int prescan_is_c_source(const char *filename);
 int prescan_write_deps(const char *file, const char *target, const char *const *inputs, int ninputs,
                        const char *const *libs, int nlibs);
 
-/* `#tilemap NAME "level.tmx" ["Layer"]`, v32cc's directive: a layer of a Tiled map. The hints are read
+/* `#tilemap NAME "level.tmx" ["Layer"]` or `"ground.vmap" WIDTH [HEIGHT]`, v32cc's directive: a layer of a Tiled map. The hints are read
  * here; NAME is a global `const int NAME[height][width]`, NAME_WIDTH ... are #defines. */
 typedef struct {
     char *name, *found, *canon, *layer;     /* found: the file as looked up; layer NULL: the first */
     char *ref;                              /* what the C output's own #tilemap says */
-    int width, height;
+    int vmap, width, height;                /* vmap: the size is in the hint, not in the file */
 } TilemapHint;
 int prescan_tilemap_count(void);
 const TilemapHint *prescan_tilemap(int i);

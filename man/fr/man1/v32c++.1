@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32C++ 1 "27 décembre 2026" "v32c++ 20261227-dev" "Commandes utilisateur"
+.TH V32C++ 1 "29 décembre 2026" "v32c++ 20261229-dev" "Commandes utilisateur"
 .SH NOM
 v32c++, v32c \- transpile un sous-ensemble de C++ (ou de C) en C Vircon32
 .SH SYNOPSIS
@@ -1590,6 +1590,13 @@ officiel les nombres sont écrits dans le C généré. Dans un programme de plus
 qui utilise la carte, ou dans un
 .I .hpp
 qu'ils incluent. Les cartes infinies ne sont pas lues.
+Une carte déjà convertie (les numéros de tuile seuls) se nomme de la même façon, suivie de sa taille en tuiles, en nombres entiers écrits tels quels :
+.PP
+.BI "#tilemap " NOM " \(dqground.vmap\(dq " "LARGEUR [HAUTEUR]"
+.PP
+Le fichier ne dit pas la largeur de la carte, et il n'y a pas de constantes
+.BR _TILE_ .
+Pour v32cc il faut v32cc 20261229\-dev ou plus récent.
 .PP
 .BI "#tone " NOM " \(dq" fichier.tone \(dq
 lit un fichier V32SYNTH (instruments, morceaux et effets sonores en MML) et
