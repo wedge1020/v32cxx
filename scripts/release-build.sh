@@ -35,7 +35,7 @@ if [ $OS = macos ]; then
     [ "$ARCH" = "$(uname -m)" ] || arch "-$ARCH" /usr/bin/true 2>/dev/null ||
         CANNOT="this Mac does not run $ARCH programs (on Apple silicon: softwareupdate --install-rosetta)"
 fi
-NAME=${DISTNAME:-v32c++-$V-$OS-$ARCH}
+NAME=${DISTNAME:-v32cxx-$V-$OS-$ARCH}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 say "$NAME"
 
