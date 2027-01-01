@@ -1,5 +1,5 @@
 '\" -*- coding: UTF-8 -*-
-.TH V32CURSES 3v32 "29 décembre 2026" "v32c++ 20261229-dev" "Bibliothèque v32c++"
+.TH V32CURSES 3v32 "1er janvier 2027" "v32c++ 20270101-release" "Bibliothèque v32c++"
 .SH NOM
 v32curses \- curses classique sur l'écran texte de la Vircon32
 .SH SYNOPSIS
