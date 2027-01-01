@@ -10,12 +10,12 @@ stop() { echo "release-upload: $*" >&2; exit 1; }
 [ -n "$V" ] || stop "no version in inc/v32cxx.h"
 command -v gh >/dev/null || stop "gh is needed (brew install gh; gh auth login). Without it: the release's page, Edit, and the zip and its line in SHA256SUMS.txt by hand"
 if [ $# = 0 ]; then
-    for z in build/dist/v32c++-"$V"-*.zip; do case $z in *-test-*) ;; *) [ ! -f "$z" ] || set -- "$@" "$z" ;; esac; done
+    for z in build/dist/v32cxx-"$V"-*.zip build/dist/v32c++-"$V"-*.zip; do case $z in *-test-*) ;; *) [ ! -f "$z" ] || set -- "$@" "$z" ;; esac; done
     [ $# -gt 0 ] || stop "no zip of $V in build/dist. make release-build makes it"
 fi
 for z in "$@"; do
     [ -f "$z" ] || stop "no $z. make release-build makes it"
-    case $(basename "$z") in *-test-*) stop "$z is of a test run" ;; v32c++-"$V"-*) ;; *) stop "$z is not of version $V" ;; esac
+    case $(basename "$z") in *-test-*) stop "$z is of a test run" ;; v32cxx-"$V"-*|v32c++-"$V"-*) ;; *) stop "$z is not of version $V" ;; esac
 done
 gh release view "v$V" -R "$REPO" >/dev/null || stop "$REPO has no release v$V. The workflow makes it (Actions, Generate Global Binaries, release)"
 echo "Into the release v$V of $REPO:"; for z in "$@"; do echo "    $z"; done

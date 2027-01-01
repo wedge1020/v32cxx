@@ -1232,7 +1232,7 @@ release-upload:
 	@sh scripts/release-upload.sh $(FILES)
 # for make archive: this version's release zips go beside the archive, before `make clean` deletes them
 keep-release: | $(filter release-build,$(MAKECMDGOALS))
-	@for z in build/dist/v32c++-$(VERSION)-*.zip; do \
+	@for z in build/dist/v32cxx-$(VERSION)-*.zip build/dist/v32c++-$(VERSION)-*.zip; do \
 	    [ -f "$$z" ] || continue; n=$${z##*/}; \
 	    cp -p "$$z" "../$$n.part" && mv -f "../$$n.part" "../$$n" || exit 1; echo "copied ../$$n"; \
 	done
