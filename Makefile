@@ -1222,7 +1222,23 @@ put: clean
 	@cp src/lexer.l   put/lexer.l.txt
 	@cp src/parser.y  put/parser.y.txt
 
-archive: clean
+# make release-build: this system's release zip, as the release workflow makes it, tried out; into build/dist. It builds a copy of the sources, so
+# bin/ stays as it is. make release-upload: into that release on GitHub, with its checksum (needs gh). For when GitHub has no Mac, for example; on a
+# Mac, MAC_ARCH=x86_64 or arm64 is the other kind. See scripts/release-build.sh and scripts/release-upload.sh
+.PHONY: release-build release-upload keep-release
+release-build:
+	@MAKE="$(MAKE)" sh scripts/release-build.sh
+release-upload:
+	@sh scripts/release-upload.sh $(FILES)
+# for make archive: this version's release zips go beside the archive, before `make clean` deletes them
+keep-release: | $(filter release-build,$(MAKECMDGOALS))
+	@for z in build/dist/v32c++-$(VERSION)-*.zip; do \
+	    [ -f "$$z" ] || continue; n=$${z##*/}; \
+	    cp -p "$$z" "../$$n.part" && mv -f "../$$n.part" "../$$n" || exit 1; echo "copied ../$$n"; \
+	done
+
+archive: keep-release
+	@$(MAKE) --no-print-directory clean
 	zip -r ../v32cxx-project-$(ARCHDATE).zip * .github .gitignore \
 	    -x 'tools/vircon32/bin/*' 'tools/vircon32/ComputerSoftware/*' 'build/*' 'out/*' \
 	       'obj/*' 'bin/*' 'put/*' 'realcheck.txt' 'counterexamples.txt' '*.zip' '*.patch' \
@@ -1238,6 +1254,7 @@ archive: clean
 # ComputerSoftware into tools/vircon32/ (it is found beside the project now), and a test used to write
 # Make.sh/Make.bat into tests/. tools/prune-release.sh removes tracked copies of these.
 clean:
+	rm -rf build/release build/dist
 	rm -rf $(BIN_DIR)/* $(OBJ_DIR)/* $(SRC_DIR)/parser.output $(OUT_DIR)/* put/* counterexamples.txt *.zip *.patch ../v32cxx-project.zip ../v32cxx-project-*.zip
 	rm -rf tools/vircon32/bin tools/vircon32/ComputerSoftware tests/Make.sh tests/Make.bat
 	$(MAKE) -C demos clean

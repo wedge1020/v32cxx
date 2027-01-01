@@ -1166,6 +1166,11 @@ tab, as a `test` or a `release` run (nothing runs on push). The jobs:
 | Build | Windows (x86_64, arm64), macOS (x86_64, arm64), Linux (x86_64, arm64, Raspberry Pi), and, optionally, OpenBSD and Haiku, each smoke-tested (`scripts/smoke_test.sh`) and zipped (`scripts/stage_package.sh`) |
 | Release | for a `release` run: a GitHub release `v<VERSION>` for the commit that was built, with every zip, a `SHA256SUMS.txt`, and the text of [`.github/release-notes.md`](.github/release-notes.md). It is left as a draft to review and publish by hand, unless the run was started with `publish_release` ticked, which publishes it at once; a `-dev` version is marked a pre-release |
 
+**Release zips on your own computer.** `make release-build` makes this system's release zip, tests it and puts it in
+`build/dist/`, as the release workflow does; `make release-upload` adds it to the release on GitHub, with its checksum
+(it asks first, and needs `gh`). This is for when GitHub has no Mac free: the workflow's macOS zips are optional. On a
+Mac, `MAC_ARCH=x86_64` or `arm64` makes the other kind. `make archive` copies these zips to `../` too.
+
 A     release      zip     unpacks     straight      into     `v32tools/`
 (`/usr/local/Vircon32/v32tools` or  `<Program Files>/Vircon32/v32tools`):
 the  binary, `include/v32c++/`  (`v32/` and  `libc/`) and  `docs/v32c++/`

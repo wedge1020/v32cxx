@@ -1224,6 +1224,12 @@ s'exécute lors d'un push). Les tâches :
 | Build | Windows (x86_64, arm64), macOS (x86_64, arm64), Linux (x86_64, arm64, Raspberry Pi) et, en option, OpenBSD et Haiku, chacun testé en fumée (`scripts/smoke_test.sh`) et zippé (`scripts/stage_package.sh`) |
 | Release | pour une exécution `release` : une publication GitHub `v<VERSION>` pour le commit qui a été construit, avec tous les zips, un `SHA256SUMS.txt` et le texte de [`.github/release-notes.md`](.github/release-notes.md). Elle reste à l'état de brouillon, à relire et publier à la main, sauf si l'exécution a été lancée avec `publish_release` coché, ce qui la publie aussitôt ; une version `-dev` est marquée comme préversion |
 
+**Zips de publication sur votre propre ordinateur.** `make release-build` crée le zip de publication de ce système, le
+teste et le place dans `build/dist/`, comme le workflow de publication ; `make release-upload` l'ajoute à la version
+publiée sur GitHub, avec sa somme de contrôle (il demande d'abord, et a besoin de `gh`). C'est pour quand GitHub n'a
+pas de Mac libre : les zips macOS du workflow sont facultatifs. Sur un Mac, `MAC_ARCH=x86_64` ou `arm64` crée celui de
+l'autre type. `make archive` copie aussi ces zips dans `../`.
+
 Un zip de publication se décompresse directement dans `v32tools/`
 (`/usr/local/Vircon32/v32tools` ou `<Program Files>/Vircon32/v32tools`) : le
 binaire, `include/v32c++/` (`v32/` et `libc/`) et `docs/v32c++/` avec les

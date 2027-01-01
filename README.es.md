@@ -1207,6 +1207,12 @@ hacer push). Los trabajos:
 | Build | Windows (x86_64, arm64), macOS (x86_64, arm64), Linux (x86_64, arm64, Raspberry Pi) y, opcionalmente, OpenBSD y Haiku, cada uno con prueba de humo (`scripts/smoke_test.sh`) y comprimido en zip (`scripts/stage_package.sh`) |
 | Release | para una ejecución `release`: un lanzamiento de GitHub `v<VERSION>` para el commit que se construyó, con todos los zips, un `SHA256SUMS.txt` y el texto de [`.github/release-notes.md`](.github/release-notes.md). Se deja como borrador para revisarlo y publicarlo a mano, salvo que la ejecución se iniciara con `publish_release` marcado, lo que lo publica de inmediato; una versión `-dev` se marca como prelanzamiento |
 
+**Zips de publicación en tu propio ordenador.** `make release-build` crea el zip de publicación de este sistema, lo
+prueba y lo deja en `build/dist/`, como el flujo de trabajo de publicación; `make release-upload` lo añade a la
+versión publicada en GitHub, con su suma de comprobación (pregunta antes, y necesita `gh`). Sirve para cuando GitHub
+no tiene un Mac libre: los zips de macOS del flujo de trabajo son opcionales. En un Mac, `MAC_ARCH=x86_64` o `arm64`
+crea el del otro tipo. `make archive` también copia estos zips a `../`.
+
 Un zip de lanzamiento se descomprime directamente en `v32tools/`
 (`/usr/local/Vircon32/v32tools` o `<Program Files>/Vircon32/v32tools`): el
 binario, `include/v32c++/` (`v32/` y `libc/`) y `docs/v32c++/` con los
